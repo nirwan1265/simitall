@@ -60,6 +60,20 @@
 #'   ChIPsim binding-density backend.
 #' @param write_fastq Write gzip-compressed ChIP and input FASTQ files.
 #' @param write_read_bed Write read-position BED-like tables.
+#' @param depth_sdlog Between-library spread of ChIP depth (log scale; 0 =
+#'   every library gets `n_reads`).
+#' @param depth_condition_log2fc Depth difference of every non-reference
+#'   condition's ChIP libraries (log2; 0 = same depth).
+#' @param spike_in_fraction Share of a reference-condition ChIP library's reads
+#'   from exogenous spike-in chromatin added in a constant amount (ChIP-Rx,
+#'   Orlando et al. 2014). Spike-in reads per library (`spike_in_reads` in the
+#'   QC table) then fall when a library's own ChIP yield rises. 0 = none.
+#' @param goal_pattern Optional named numeric (sample -> 0..1): peaks that
+#'   follow an analysis goal (interaction, time course, trend) change by
+#'   `goal_log2fc * pattern` in each sample. Written to `.goal_truth.tsv`.
+#' @param goal_fraction,goal_log2fc,goal_log2fc_sd Share of peaks given the
+#'   goal pattern (chosen among peaks with no condition difference when
+#'   possible), and their absolute log2 change at pattern 1 (mean + half-normal SD).
 #' @param seed Random-number seed.
 #'
 #' @return Invisibly returns a named list of output paths. The `backend`
@@ -107,6 +121,13 @@ simulate_chipseq <- function(
     n_reads = 100000L,
     input_reads = n_reads,
     input_design = c("per_library", "per_condition"),
+    depth_sdlog = 0,
+    depth_condition_log2fc = 0,
+    spike_in_fraction = 0,
+    goal_pattern = NULL,
+    goal_fraction = 0.1,
+    goal_log2fc = 1,
+    goal_log2fc_sd = 0.5,
     read_length = 50L,
     fragment_mean = 180,
     fragment_sd = 30,
@@ -152,6 +173,9 @@ simulate_chipseq <- function(
       differential_effect_log2 < 0 || differential_effect_sd < 0 ||
       replicate_effect_sd < 0 || sample_effect_sd < 0) {
     stop("Peak, fragment, or effect parameters are inconsistent")
+  }
+  if (spike_in_fraction < 0 || spike_in_fraction >= 1 || depth_sdlog < 0) {
+    stop("spike_in_fraction must be in [0, 1) and depth_sdlog >= 0")
   }
   if (!length(conditions) || anyNA(conditions) || any(!nzchar(conditions)) ||
       anyDuplicated(conditions)) {
@@ -233,6 +257,23 @@ simulate_chipseq <- function(
     stats::rnorm(nrow(peaks) * length(source_samples), 0, sample_effect_sd),
     nrow = nrow(peaks), dimnames = list(peaks$peak_id, source_samples)
   )
+  # ChIP depth per library: a condition shift and a random spread (drawn only when asked, so the RNG stream of
+  # equal-depth runs is unchanged)
+  if (depth_condition_log2fc != 0) n_reads <- as.integer(round(n_reads * 2^(depth_condition_log2fc * (metadata$condition != conditions[1L]))))
+  if (depth_sdlog > 0) n_reads <- pmax(1L, as.integer(round(n_reads * exp(stats::rnorm(nrow(metadata), 0, depth_sdlog)))))
+  # goal peaks: a share of peaks (outside the condition differences when possible) change by goal_log2fc x pattern
+  goal_truth <- NULL
+  goal_lfc <- rep(0, nrow(peaks))
+  if (!is.null(goal_pattern)) {
+    if (!all(source_samples %in% names(goal_pattern))) stop("goal_pattern must name every sample in the design")
+    pool <- setdiff(seq_len(nrow(peaks)), match(differential_truth$peak_id, peaks$peak_id))
+    if (length(pool) < 10L) pool <- seq_len(nrow(peaks))
+    k <- min(length(pool), max(1L, round(goal_fraction * nrow(peaks))))
+    pick <- pool[sample.int(length(pool), k)]
+    goal_lfc[pick] <- sample(c(-1, 1), k, TRUE) * (goal_log2fc + abs(stats::rnorm(k, 0, goal_log2fc_sd)))
+    goal_truth <- data.frame(peak_id = peaks$peak_id[pick], effect_log2 = goal_lfc[pick], stringsAsFactors = FALSE)
+  }
+  base_yield <- sum(peaks$baseline_enrichment * peaks$width)
 
   all_positions <- list()
   qc_rows <- list()
@@ -252,7 +293,10 @@ simulate_chipseq <- function(
     }
     replicate_effect <- stats::rnorm(nrow(peaks), 0, replicate_effect_sd)
     sample_effect <- sample_effects[, metadata$sample[library_index]]
-    peak_strength <- peaks$baseline_enrichment * 2^(effect + sample_effect + replicate_effect)
+    goal_effect <- if (is.null(goal_truth)) 0 else goal_lfc * goal_pattern[[metadata$sample[library_index]]]
+    peak_strength <- peaks$baseline_enrichment * 2^(effect + goal_effect + sample_effect + replicate_effect)
+    # relative ChIP yield of this library's chromatin (background + signal), for spike-in normalisation
+    chip_yield <- (1 - signal_fraction) + signal_fraction * sum(peak_strength * peaks$width) / base_yield
 
     # per_condition: one input per condition, made with the condition's first library
     assays <- if (input_design == "per_condition" && condition %in% metadata$condition[seq_len(library_index - 1L)]) "chip" else c("chip", "input")
@@ -260,6 +304,7 @@ simulate_chipseq <- function(
       read_count <- if (assay == "chip") n_reads[library_index] else {
         input_reads[library_index]
       }
+      lib_id <- if (assay == "input" && input_design == "per_condition") paste0(condition, "_input") else library_id
       assay_signal <- if (assay == "chip") signal_fraction else 0
       if (backend == "chipsim") {
         positions <- .simitall_chip_chipsim_positions(
@@ -273,18 +318,18 @@ simulate_chipseq <- function(
         )
       }
       positions <- .simitall_chip_add_duplicates(positions, duplicate_rate)
-      positions$library_id <- library_id
+      positions$library_id <- lib_id
       positions$condition <- condition
       positions$assay <- assay
       positions$read_id <- sprintf(
-        "%s_%s_read_%08d", library_id, assay, seq_len(nrow(positions))
+        "%s_%s_read_%08d", lib_id, assay, seq_len(nrow(positions))
       )
-      safe_id <- gsub("[^A-Za-z0-9_.-]", "_", library_id)
+      safe_id <- gsub("[^A-Za-z0-9_.-]", "_", lib_id)
       fastq_path <- file.path(fastq_dir, paste0(safe_id, ".", assay, ".fastq.gz"))
       if (isTRUE(write_fastq)) {
         positions <- .simitall_chip_write_reads(
           positions, genome, fastq_path, read_length, sequencing_error_rate,
-          library_id, assay
+          lib_id, assay
         )
       } else {
         fastq_path <- NA_character_
@@ -298,16 +343,19 @@ simulate_chipseq <- function(
       )
       qc_index <- qc_index + 1L
       qc_rows[[qc_index]] <- data.frame(
-        library_id = library_id, condition = condition, assay = assay,
+        library_id = lib_id, condition = condition, assay = assay,
         total_reads = nrow(positions), unique_reads = length(unique(unique_key)),
         duplicate_fraction = mean(duplicated(unique_key)),
         reads_in_peaks = sum(in_peak), frip = mean(in_peak),
         mean_fragment_length = mean(positions$fragment_length, na.rm = TRUE),
         stringsAsFactors = FALSE
       )
+      # ChIP-Rx spike-in: constant exogenous chromatin, so its share falls as the library's own ChIP yield rises
+      if (spike_in_fraction > 0) qc_rows[[qc_index]]$spike_in_reads <- as.integer(round(
+        nrow(positions) * spike_in_fraction / (1 - spike_in_fraction) / if (assay == "chip") chip_yield else 1))
       count_index <- count_index + 1L
       peak_count_rows[[count_index]] <- data.frame(
-        peak_id = peaks$peak_id, library_id = library_id,
+        peak_id = peaks$peak_id, library_id = lib_id,
         condition = condition, assay = assay,
         count = .simitall_chip_peak_counts(positions$seqname, positions$read_position, peaks),
         stringsAsFactors = FALSE
@@ -316,7 +364,7 @@ simulate_chipseq <- function(
       all_positions[[position_index]] <- positions
       manifest_index <- manifest_index + 1L
       manifest_rows[[manifest_index]] <- data.frame(
-        library_id = library_id, condition = condition, assay = assay,
+        library_id = lib_id, condition = condition, assay = assay,
         fastq = fastq_path, reads = nrow(positions), stringsAsFactors = FALSE
       )
     }
@@ -337,6 +385,10 @@ simulate_chipseq <- function(
     qc = paste0(out_prefix, ".qc.tsv"),
     summary = paste0(out_prefix, ".summary.json")
   )
+  if (!is.null(goal_truth)) {
+    paths$goal_truth <- paste0(out_prefix, ".goal_truth.tsv")
+    utils::write.table(goal_truth, paths$goal_truth, sep = "\t", row.names = FALSE, quote = FALSE)
+  }
   for (item in list(
     list(peaks, paths$peaks), list(differential_truth, paths$differential_truth),
     list(metadata, paths$sample_metadata), list(manifest, paths$read_manifest),
@@ -383,6 +435,8 @@ simulate_chipseq <- function(
       signal_fraction = signal_fraction, peak_width = peak_width,
       read_length = read_length, fragment_mean = fragment_mean,
       input_reads = unique(input_reads), input_design = input_design,
+      depth_sdlog = depth_sdlog, depth_condition_log2fc = depth_condition_log2fc, spike_in_fraction = spike_in_fraction,
+      goal_peaks = if (is.null(goal_truth)) 0L else nrow(goal_truth),
       duplicate_rate = duplicate_rate, sequencing_error_rate = sequencing_error_rate,
       sample_effect_sd = sample_effect_sd
     )

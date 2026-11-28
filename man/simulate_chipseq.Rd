@@ -32,6 +32,13 @@ simulate_chipseq(
   n_reads = 100000L,
   input_reads = n_reads,
   input_design = c("per_library", "per_condition"),
+  depth_sdlog = 0,
+  depth_condition_log2fc = 0,
+  spike_in_fraction = 0,
+  goal_pattern = NULL,
+  goal_fraction = 0.1,
+  goal_log2fc = 1,
+  goal_log2fc_sd = 0.5,
   read_length = 50L,
   fragment_mean = 180,
   fragment_sd = 30,
@@ -111,6 +118,25 @@ dependent binding in each non-reference condition.}
 ENCODE's matching replicate structure) or \code{"per_condition"} (one input
 per condition, shared by its libraries; written with the condition's first
 library).}
+
+\item{depth_sdlog}{Between-library spread of ChIP depth (log scale; 0 =
+every library gets \code{n_reads}).}
+
+\item{depth_condition_log2fc}{Depth difference of every non-reference
+condition's ChIP libraries (log2; 0 = same depth).}
+
+\item{spike_in_fraction}{Share of a reference-condition ChIP library's reads
+from exogenous spike-in chromatin added in a constant amount (ChIP-Rx,
+Orlando et al. 2014). Spike-in reads per library (\code{spike_in_reads} in the
+QC table) then fall when a library's own ChIP yield rises. 0 = none.}
+
+\item{goal_pattern}{Optional named numeric (sample -> 0..1): peaks that
+follow an analysis goal (interaction, time course, trend) change by
+\code{goal_log2fc * pattern} in each sample. Written to \code{.goal_truth.tsv}.}
+
+\item{goal_fraction, goal_log2fc, goal_log2fc_sd}{Share of peaks given the
+goal pattern (chosen among peaks with no condition difference when
+possible), and their absolute log2 change at pattern 1 (mean + half-normal SD).}
 
 \item{read_length}{Single-end read length.}
 

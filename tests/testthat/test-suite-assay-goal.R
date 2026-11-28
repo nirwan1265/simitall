@@ -53,3 +53,32 @@ test_that("every assay simulator row carries unit, range and source", {
   expect_true(all(used %in% tab$argument[tab$simulator == "simulate_chipseq"]))
   expect_match(tab$source[tab$simulator == "simulate_chipseq" & tab$argument == "n_reads"], "Landt")
 })
+
+test_that("an interaction goal is planted on ChIP peaks; histone marks, libraries and library sizes reach the manifest", {
+  skip_if_not_installed("studyforge")
+  spec <- studyforge::studyforge_ask("H3K27ac ChIP-seq of wild type and mutant arabidopsis under high and low nitrogen in the greenhouse, 3 replicates")$spec
+  spec$design$reps <- spec$design$reps %||% 3
+  spec$analysis$goals <- list("interaction"); spec$analysis$primary_goal <- "interaction"
+  spec$analysis$goal_terms <- list(interaction = list("treatment", "treatment2"))
+  d <- biodes_folder(spec, "chip_inter")
+  suppressMessages(simitall_from_biodes(d, seed = 3, params = list(simulate_chipseq = list(n_reads = 20000L, spike_in_fraction = 0.05))))
+  t <- jsonlite::read_json(file.path(d, "sim_truth.json"))
+  a <- t$assays$assay_chip_seq
+  expect_equal(a$assay_type, "histone")
+  expect_equal(a$histone_mark, "H3K27ac")
+  expect_equal(a$parameter_source$assay_type, "from the text (study_spec field question)")
+  expect_lte(a$parameters$n_peaks * a$parameters$peak_width, 0.25 * 300000)
+  gf <- t$goal_truth$features$chip_seq
+  expect_equal(gf$term, "treatment:treatment2")
+  expect_gt(gf$n_features, 0)
+  g <- utils::read.delim(file.path(d, gf$file))
+  expect_length(intersect(g$feature_id, utils::read.delim(file.path(d, "chipseq/chip.differential_binding_truth.tsv"))$peak_id), 0)
+  m <- jsonlite::read_json(file.path(d, "data_manifest.json"))$data[[1]]
+  expect_equal(m$files$library_sizes, "chipseq/chip.qc.tsv")
+  expect_equal(m$truth$goal$file, gf$file)
+  qc <- utils::read.delim(file.path(d, m$files$library_sizes))
+  expect_true(all(c("library_id", "assay", "total_reads", "spike_in_reads") %in% names(qc)))
+  libs <- utils::read.delim(file.path(d, m$files$libraries))
+  expect_setequal(unique(libs$assay), c("chip", "input"))
+  expect_true(all(libs$library_id %in% qc$library_id))
+})

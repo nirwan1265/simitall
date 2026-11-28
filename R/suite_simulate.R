@@ -491,6 +491,17 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
   }
 
   # ---- assays ----
+  # goal pattern per unit (interaction, time course, trend) and the goal features' sizes: count assays get it after
+  # simulation (binomial thinning), ChIP-seq inside its simulator
+  gpat <- .suite_goal_pattern(gl, frame, p, spec, tc_var, tc_group, tc_pattern, tr_var, trend, tc_levels)
+  if (!is.null(gpat)) {
+    fa <- .suite_args("suite_goal_features", spec, params)
+    gterm <- goal_label %||% tc_var %||% tr_var
+    per_unit <- if (!is.null(tr_var)) diff(range(trend$x))
+    # goal_effect.size on log2 (Biodes goal_effect.scale for counts) sizes every goal feature; a trend size is per unit
+    if (!is.null(gl$feature_size)) { fa$args$log2fc <- abs(gl$feature_size) * (per_unit %||% 1); fa$args$log2fc_sd <- 0
+      fa$source[c("log2fc", "log2fc_sd")] <- .suite_spec_source(spec, sprintf("analysis.goal_effect.%s.size", gl$goal)) }
+  }
   if (nrow(assay_routes)) {
     owners <- c("assay_eqtl", "assay_rnaseq", "assay_single_cell", "assay_small_rnaseq", "assay_microbiome")
     counts_owner <- owners[owners %in% assay_routes$route][1]
@@ -500,6 +511,7 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
     }
     ctx <- list(spec = spec, params = params, meta = meta, frame = frame, p = p, outdir = outdir, seed = seed, uncovered = uncovered,
                 cond_term = cond_term, geno_term = geno_term, genetics = genetics)
+    if (!is.null(gpat)) ctx$goal <- list(pattern = stats::setNames(gpat, meta$sample_id), args = fa$args, source = fa$source)
     # a treatment_effect goal stated on log2 (Biodes goal_effect.scale) sizes the peak assays' differential effect
     if (identical(gl$goal, "treatment_effect") && !is.null(gl$feature_size)) {
       ctx$goal_log2 <- gl$feature_size
@@ -529,16 +541,9 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
       route = skipped$route[i], requested = skipped$matched[i], status = skipped$status[i], note = skipped$note[i]))
     message("simitall: not simulated (", paste(sprintf("%s: %s", skipped$matched, skipped$status), collapse = "; "), ")")
   }
-  # the goal in count assays: a share of features follows the goal's pattern (interaction, time course, trend)
-  gpat <- .suite_goal_pattern(gl, frame, p, spec, tc_var, tc_group, tc_pattern, tr_var, trend, tc_levels)
+  # the goal in feature assays: a share of features follows the goal's pattern (interaction, time course, trend)
   goal_features <- list()
   if (!is.null(gpat) && length(truth$assays)) {
-    fa <- .suite_args("suite_goal_features", spec, params)
-    gterm <- goal_label %||% tc_var %||% tr_var
-    per_unit <- if (!is.null(tr_var)) diff(range(trend$x))
-    # goal_effect.size on log2 (Biodes goal_effect.scale for counts) sizes every goal feature; a trend size is per unit
-    if (!is.null(gl$feature_size)) { fa$args$log2fc <- abs(gl$feature_size) * (per_unit %||% 1); fa$args$log2fc_sd <- 0
-      fa$source[c("log2fc", "log2fc_sd")] <- .suite_spec_source(spec, sprintf("analysis.goal_effect.%s.size", gl$goal)) }
     for (route in intersect(c("assay_eqtl", "assay_rnaseq", "assay_single_cell", "assay_small_rnaseq", "assay_microbiome"), names(truth$assays))) {
       ct <- truth$assays[[route]]$counts %||% if (!is.null(truth$counts) && is.null(truth$assays[[route]]$counts)) c(list(file = "counts.tsv"), truth$counts)
       if (is.null(ct$file) || !file.exists(file.path(outdir, ct$file))) next
@@ -554,6 +559,18 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
                        else if (gl$goal == "interaction") "log2 difference of differences, last levels vs references" else "log2 largest change between time points",
         parameters = fa$args, parameter_source = as.list(fa$source))
     }
+  }
+  # ChIP-seq planted its goal peaks in the simulator (simulate_chipseq goal_pattern)
+  if (!is.null(gpat) && !is.null(truth$assays$assay_chip_seq$goal_truth) && file.exists(file.path(outdir, truth$assays$assay_chip_seq$goal_truth))) {
+    gt <- utils::read.delim(file.path(outdir, truth$assays$assay_chip_seq$goal_truth), stringsAsFactors = FALSE)
+    dir.create(file.path(outdir, "truth"), showWarnings = FALSE)
+    f <- file.path("truth", "chip_seq_goal.tsv")
+    utils::write.table(data.frame(feature_id = gt$peak_id, term = gterm, effect = if (is.null(per_unit)) gt$effect_log2 else gt$effect_log2 / per_unit,
+                                  change = gt$effect_log2), file.path(outdir, f), sep = "\t", row.names = FALSE, quote = FALSE)
+    goal_features$chip_seq <- list(file = f, kind = "features", source = truth$assays$assay_chip_seq$goal_truth, n_features = nrow(gt), term = gterm,
+      effect_scale = if (!is.null(per_unit)) "log2 fold change in binding per unit of the trend factor (change: over its range)"
+                     else if (gl$goal == "interaction") "log2 difference of differences in binding, last levels vs references" else "log2 largest change in binding between time points",
+      parameters = fa$args, parameter_source = as.list(fa$source))
   }
   # a treatment_effect goal: every feature assay whose condition is a goal factor takes it; the features it planted
   # for that factor's levels (differential genes, peaks, regions, DMRs, m6A sites) are the goal's features

@@ -57,7 +57,8 @@
     x <- a$assay_chip_seq
     dt <- rd(x$differential)
     add(list(id = "chip_seq", data_type = "peak_counts_long", assay = "chip_seq",
-             files = list(counts = "chipseq/chip.peak_counts.tsv", libraries = "chipseq/chip.sample_metadata.tsv"),
+             files = list(counts = "chipseq/chip.peak_counts.tsv", libraries = x$libraries %||% "chipseq/chip.sample_metadata.tsv",
+                          library_sizes = x$library_sizes %||% "chipseq/chip.qc.tsv"),
              truth = list(kind = "features", term = x$condition_term %||% cond_term, large = 1,
                           file = wtruth(data.frame(feature_id = dt$peak_id, condition = dt$condition, effect = dt$effect_log2), "chip_seq"),
                           goal = gfe("chip_seq"))))

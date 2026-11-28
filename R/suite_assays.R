@@ -152,19 +152,42 @@
   d <- .suite_unit_design(ctx$meta, ctx$frame, ctx$p, ctx$cond_term, ctx$uncovered)
   cdir <- file.path(ctx$outdir, "chipseq"); dir.create(cdir, showWarnings = FALSE)
   g <- .suite_peak_genome(ctx, cdir)
-  a <- .suite_goal_log2(.suite_args("simulate_chipseq", ctx$spec, ctx$params), "differential_effect_log2", ctx)
+  a <- .suite_goal_log2(.suite_chip_target(.suite_args("simulate_chipseq", ctx$spec, ctx$params), ctx$spec), "differential_effect_log2", ctx)
+  a <- .suite_chip_fit_peaks(a, sum(nchar(.simitall_chip_read_fasta(g$fasta))))
   # input depth = input_depth_ratio x ChIP reads (Landt et al. 2012: at least equal to the ChIP depth)
   cargs <- a$args[setdiff(names(a$args), "input_depth_ratio")]
   cargs$input_reads <- as.integer(round(as.numeric(a$args$input_depth_ratio %||% 1) * as.numeric(a$args$n_reads %||% 100000)))
+  # an interaction / time-course / trend goal: a share of peaks follows its pattern per unit
+  if (!is.null(ctx$goal)) {
+    cargs$goal_pattern <- ctx$goal$pattern
+    cargs$goal_fraction <- ctx$goal$args$fraction; cargs$goal_log2fc <- ctx$goal$args$log2fc; cargs$goal_log2fc_sd <- ctx$goal$args$log2fc_sd
+  }
   res <- .suite_call(simulate_chipseq,
                      list(genome_fa = g$fasta, out_prefix = file.path(cdir, "chip"), annotation_gff3 = g$gff3,
                           conditions = attr(d, "levels"), design = d, seed = ctx$seed), cargs)
   pk <- utils::read.delim(res$peaks, stringsAsFactors = FALSE)
   dt <- utils::read.delim(res$differential_truth, stringsAsFactors = FALSE)
+  # library -> unit table with the inputs as their own rows (a shared per-condition input maps to each unit of it),
+  # for Bioana's input-aware routes; total reads per library are in chip.qc.tsv
+  sm <- utils::read.delim(res$sample_metadata, stringsAsFactors = FALSE)
+  qc <- utils::read.delim(res$qc, stringsAsFactors = FALSE)
+  ip <- data.frame(library_id = sm$library_id, sample_id = sm$sample, condition = sm$condition, assay = "chip", stringsAsFactors = FALSE)
+  shared <- identical(a$args$input_design, "per_condition")
+  inp <- data.frame(library_id = if (shared) paste0(sm$condition, "_input") else sm$library_id, sample_id = sm$sample,
+                    condition = sm$condition, assay = "input", stringsAsFactors = FALSE)
+  inp <- inp[inp$library_id %in% qc$library_id[qc$assay == "input"], , drop = FALSE]
+  libs <- rbind(ip, inp)
+  lp <- file.path(cdir, "chip.libraries.tsv")
+  utils::write.table(libs, lp, sep = "\t", row.names = FALSE, quote = FALSE)
+  res$libraries <- lp
   list(paths = unlist(res), args = a,
        truth = list(n_peaks = nrow(pk), n_differential = nrow(dt), condition_term = ctx$cond_term,
                     reference = attr(d, "levels")[1], peaks = "chipseq/chip.truth_peaks.tsv",
                     differential = "chipseq/chip.differential_binding_truth.tsv",
+                    goal_truth = if (!is.null(res$goal_truth)) "chipseq/chip.goal_truth.tsv",
+                    libraries = "chipseq/chip.libraries.tsv", library_sizes = "chipseq/chip.qc.tsv",
+                    assay_type = a$args$assay_type, histone_mark = if (identical(a$args$assay_type, "histone")) a$args$histone_mark,
+                    spike_in_fraction = as.numeric(a$args$spike_in_fraction %||% 0),
                     inputs = list(design = a$args$input_design %||% "per_library", reads_per_input = cargs$input_reads,
                                   depth_ratio = as.numeric(a$args$input_depth_ratio %||% 1)),
                     depth = .suite_depth("assay_chip_seq", ctx$spec, as.numeric(a$args$n_reads), "ChIP reads per library",
@@ -378,4 +401,45 @@
     out$note <- paste0(out$note %||% "", "; the synthetic genome is scaled too, compare simulated_reads_per_kb with real reads / genome size")
   }
   out[!vapply(out, is.null, logical(1))]
+}
+
+# ChIP target from the question: a named histone mark (H3K27ac, H3K4me3, ...) or the word histone makes it a
+# histone ChIP; otherwise the registry's assay_type (TF). params win.
+.suite_chip_target <- function(a, spec) {
+  if (identical(unname(a$source["assay_type"]), "from params")) return(a)
+  q <- paste(c(unlist(spec$question), unlist(spec$assays), unlist(spec$primary_outcome)), collapse = " ")
+  mk <- regmatches(q, regexpr("\\bH(2A|2B|3|4)(\\.[0-9])?K[0-9]+(me[1-3]|ac|ub[0-9]?|cr)\\b", q, ignore.case = TRUE, perl = TRUE))
+  src <- "from the text (study_spec field question)"
+  if (length(mk)) {
+    mark <- sub("^h", "H", sub("k", "K", tolower(mk), fixed = TRUE))
+    a$args$assay_type <- "histone"; a$source[["assay_type"]] <- src
+    if (!identical(unname(a$source["histone_mark"]), "from params")) {
+      known <- c("H3K4me3", "H3K27ac", "H3K27me3", "H3K36me3")
+      hit <- known[tolower(known) == tolower(mark)]
+      if (length(hit)) { a$args$histone_mark <- hit; a$source[["histone_mark"]] <- src }
+      else a$source[["histone_mark"]] <- sprintf("default (the question names %s, which has no preset: one of %s)", mk, paste(known, collapse = ", "))
+    }
+  } else if (grepl("\\bhistone", q, ignore.case = TRUE)) {
+    a$args$assay_type <- "histone"; a$source[["assay_type"]] <- src
+  }
+  # a TF or nucleosome ChIP has no histone mark: leave it out so the parameters do not suggest one
+  if (!identical(a$args$assay_type, "histone")) { a$args$histone_mark <- NULL; a$source <- a$source[names(a$source) != "histone_mark"] }
+  a
+}
+
+# Broad histone peaks on the small synthetic genome: keep peaks to at most a quarter of it (real H3K27ac covers a few
+# per cent of a genome), first with fewer peaks (at least 100), then narrower ones. Values the user set are kept.
+.suite_chip_fit_peaks <- function(a, genome_bp, cover = 0.25, min_peaks = 100L) {
+  if (!identical(a$args$assay_type, "histone")) return(a)
+  width <- as.numeric(a$args[["peak_width"]] %||% .simitall_chip_preset("histone", a$args[["histone_mark"]] %||% "H3K27ac")$width)
+  n <- as.integer(a$args[["n_peaks"]] %||% 100L)
+  if (n * width <= cover * genome_bp) return(a)
+  why <- sprintf("broad %s peaks on the %s bp synthetic genome: scaled so peaks cover <= %d%% of it", a$args[["histone_mark"]] %||% "histone", format(genome_bp), round(100 * cover))
+  if (!identical(unname(a$source["n_peaks"]), "from params")) {
+    a$args$n_peaks <- max(min_peaks, as.integer(floor(cover * genome_bp / width))); a$source[["n_peaks"]] <- paste0("default (", why, ")")
+  }
+  if (a$args[["n_peaks"]] * width > cover * genome_bp && !identical(unname(a$source["peak_width"]), "from params")) {
+    a$args$peak_width <- as.integer(floor(cover * genome_bp / a$args[["n_peaks"]])); a$source[["peak_width"]] <- paste0("default (", why, ")")
+  }
+  a
 }
