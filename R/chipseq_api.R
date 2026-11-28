@@ -41,6 +41,10 @@
 #' @param sample_effect_sd Peak-level source-sample variation in log2 units.
 #' @param n_reads ChIP reads generated per library.
 #' @param input_reads Matched input-control reads generated per library.
+#' @param input_design `"per_library"` (one matched input per ChIP library,
+#'   ENCODE's matching replicate structure) or `"per_condition"` (one input
+#'   per condition, shared by its libraries; written with the condition's first
+#'   library).
 #' @param read_length Single-end read length.
 #' @param fragment_mean Mean DNA fragment length.
 #' @param fragment_sd Fragment-length standard deviation. Used directly by the
@@ -102,6 +106,7 @@ simulate_chipseq <- function(
     sample_effect_sd = 0.12,
     n_reads = 100000L,
     input_reads = n_reads,
+    input_design = c("per_library", "per_condition"),
     read_length = 50L,
     fragment_mean = 180,
     fragment_sd = 30,
@@ -116,6 +121,7 @@ simulate_chipseq <- function(
     seed = 1L) {
   assay_type <- match.arg(assay_type)
   backend <- match.arg(backend)
+  input_design <- match.arg(input_design)
   preset <- .simitall_chip_preset(assay_type, histone_mark)
   if (is.null(target_features)) target_features <- preset$features
   if (is.null(peak_width)) peak_width <- preset$width
@@ -248,7 +254,9 @@ simulate_chipseq <- function(
     sample_effect <- sample_effects[, metadata$sample[library_index]]
     peak_strength <- peaks$baseline_enrichment * 2^(effect + sample_effect + replicate_effect)
 
-    for (assay in c("chip", "input")) {
+    # per_condition: one input per condition, made with the condition's first library
+    assays <- if (input_design == "per_condition" && condition %in% metadata$condition[seq_len(library_index - 1L)]) "chip" else c("chip", "input")
+    for (assay in assays) {
       read_count <- if (assay == "chip") n_reads[library_index] else {
         input_reads[library_index]
       }
@@ -297,19 +305,13 @@ simulate_chipseq <- function(
         mean_fragment_length = mean(positions$fragment_length, na.rm = TRUE),
         stringsAsFactors = FALSE
       )
-      for (peak_index in seq_len(nrow(peaks))) {
-        count_index <- count_index + 1L
-        peak_count_rows[[count_index]] <- data.frame(
-          peak_id = peaks$peak_id[peak_index], library_id = library_id,
-          condition = condition, assay = assay,
-          count = sum(
-            positions$seqname == peaks$seqname[peak_index] &
-              positions$read_position >= peaks$start[peak_index] &
-              positions$read_position <= peaks$end[peak_index]
-          ),
-          stringsAsFactors = FALSE
-        )
-      }
+      count_index <- count_index + 1L
+      peak_count_rows[[count_index]] <- data.frame(
+        peak_id = peaks$peak_id, library_id = library_id,
+        condition = condition, assay = assay,
+        count = .simitall_chip_peak_counts(positions$seqname, positions$read_position, peaks),
+        stringsAsFactors = FALSE
+      )
       position_index <- position_index + 1L
       all_positions[[position_index]] <- positions
       manifest_index <- manifest_index + 1L
@@ -380,6 +382,7 @@ simulate_chipseq <- function(
     parameters = list(
       signal_fraction = signal_fraction, peak_width = peak_width,
       read_length = read_length, fragment_mean = fragment_mean,
+      input_reads = unique(input_reads), input_design = input_design,
       duplicate_rate = duplicate_rate, sequencing_error_rate = sequencing_error_rate,
       sample_effect_sd = sample_effect_sd
     )
@@ -388,7 +391,7 @@ simulate_chipseq <- function(
   attr(paths, "backend") <- backend
   message(
     "ChIP-seq simulation complete: ", nrow(peaks), " peaks, ",
-    nrow(metadata), " ChIP libraries plus matched inputs, and ",
+    nrow(metadata), " ChIP libraries plus ", if (input_design == "per_condition") "one input per condition" else "matched inputs", ", and ",
     nrow(positions), " total reads (", backend, " backend)."
   )
   invisible(paths)

@@ -1,0 +1,210 @@
+organism	technique	n_designed	mreads_median	mreads_q25	mreads_q75
+Malus domestica	Amplicon	11	0.1	0	0.1
+Malus domestica	Bisulfite / methylome	14	102.7	53.3	126.7
+Malus domestica	Bulk RNA-seq	272	23.4	20.9	29.2
+Malus domestica	ChIP-seq	9	21.4	12.4	21.7
+Malus domestica	small RNA-seq	26	13.9	9.6	16.6
+Arabidopsis thaliana	ATAC-seq	80	35	19.3	51.4
+Arabidopsis thaliana	Amplicon	65	0.1	0	0.4
+Arabidopsis thaliana	Bisulfite / methylome	421	28.6	17.8	48
+Arabidopsis thaliana	Bulk RNA-seq	4025	23.3	16.7	31.4
+Arabidopsis thaliana	ChIP-seq	611	22.8	15.1	31.4
+Arabidopsis thaliana	m6A / MeRIP-seq	41	24.8	20.9	33.6
+Arabidopsis thaliana	scRNA/snRNA-seq	83	58	23.6	233.8
+Arabidopsis thaliana	small RNA-seq	457	18.3	11.8	28.5
+Hordeum vulgare	ATAC-seq	4	81.3	37	125.6
+Hordeum vulgare	Amplicon	24	0.2	0.1	0.4
+Hordeum vulgare	Bisulfite / methylome	7	283.4	158.5	415.1
+Hordeum vulgare	Bulk RNA-seq	332	26	20.2	41.3
+Hordeum vulgare	ChIP-seq	13	25.8	23.6	51.4
+Hordeum vulgare	scRNA/snRNA-seq	3	27.5	22.6	55.8
+Hordeum vulgare	small RNA-seq	30	18	11.4	28.5
+Brachypodium distachyon	Bisulfite / methylome	7	35.3	17.7	46.8
+Brachypodium distachyon	Bulk RNA-seq	120	27.8	18.2	35.5
+Brachypodium distachyon	ChIP-seq	7	32	16.6	40.1
+Brachypodium distachyon	small RNA-seq	7	11.3	7.7	19.5
+Bos taurus	ATAC-seq	33	46.3	23.7	67.8
+Bos taurus	Amplicon	150	0.1	0	0.2
+Bos taurus	Bisulfite / methylome	92	56.8	31.4	293.6
+Bos taurus	Bulk RNA-seq	1040	25.9	21	37.4
+Bos taurus	ChIP-seq	42	31.6	23	47.5
+Bos taurus	m6A / MeRIP-seq	11	29.5	22.5	36.5
+Bos taurus	scRNA/snRNA-seq	62	66.3	20.2	391.2
+Bos taurus	small RNA-seq	208	13.1	9.6	23.4
+Gallus gallus	ATAC-seq	41	47.3	29.3	68.6
+Gallus gallus	Amplicon	134	0.1	0.1	0.1
+Gallus gallus	Bisulfite / methylome	37	91.1	26.9	111.6
+Gallus gallus	Bulk RNA-seq	1179	25.3	21.4	38.8
+Gallus gallus	ChIP-seq	71	34.6	23.2	46.3
+Gallus gallus	m6A / MeRIP-seq	8	24.9	21.9	28.1
+Gallus gallus	scRNA/snRNA-seq	84	98.3	12	274.5
+Gallus gallus	small RNA-seq	135	14.7	11.6	20.6
+Chlamydomonas reinhardtii	Bisulfite / methylome	5	24.2	21.9	61
+Chlamydomonas reinhardtii	Bulk RNA-seq	140	23.3	15.9	28.8
+Chlamydomonas reinhardtii	ChIP-seq	5	9.4	6.8	31.8
+Chlamydomonas reinhardtii	m6A / MeRIP-seq	3	16	12.6	29.4
+Chlamydomonas reinhardtii	small RNA-seq	10	12.8	7.6	20.4
+Citrus sinensis	Amplicon	5	0.1	0	2
+Citrus sinensis	Bisulfite / methylome	3	61.4	51.5	98.7
+Citrus sinensis	Bulk RNA-seq	112	24.4	21.8	30.5
+Citrus sinensis	ChIP-seq	4	29.2	26.7	41.1
+Citrus sinensis	scRNA/snRNA-seq	4	18.8	11.9	35.2
+Citrus sinensis	small RNA-seq	6	24.8	17.4	34.6
+Gossypium hirsutum	ATAC-seq	3	89.1	56.2	97.7
+Gossypium hirsutum	Amplicon	9	0.3	0.1	8.6
+Gossypium hirsutum	Bisulfite / methylome	7	332.6	301.6	398.1
+Gossypium hirsutum	Bulk RNA-seq	427	23.7	21.6	29.4
+Gossypium hirsutum	ChIP-seq	10	30.2	26	54.8
+Gossypium hirsutum	scRNA/snRNA-seq	9	254.8	129.2	491.2
+Gossypium hirsutum	small RNA-seq	27	19.1	12.3	25.2
+Eucalyptus grandis	Bulk RNA-seq	24	27.1	17.5	38.5
+Drosophila melanogaster	ATAC-seq	123	32	20.3	49.9
+Drosophila melanogaster	Amplicon	61	0.1	0.1	0.8
+Drosophila melanogaster	Bisulfite / methylome	10	21.6	2.2	39.3
+Drosophila melanogaster	Bulk RNA-seq	2169	24.3	16.2	36.6
+Drosophila melanogaster	ChIP-seq	579	21.5	13.4	30.6
+Drosophila melanogaster	m6A / MeRIP-seq	26	28.2	23.8	31.7
+Drosophila melanogaster	scRNA/snRNA-seq	158	50.9	23.3	138.8
+Drosophila melanogaster	small RNA-seq	274	20.4	12.3	31.7
+Vitis vinifera	Amplicon	32	0.1	0	0.1
+Vitis vinifera	Bisulfite / methylome	11	69	34.5	116.8
+Vitis vinifera	Bulk RNA-seq	401	24	21.1	31.1
+Vitis vinifera	scRNA/snRNA-seq	4	52.1	24.4	212.5
+Vitis vinifera	small RNA-seq	37	14.9	11.5	21.9
+Homo sapiens	ATAC-seq	658	45.8	29.8	67.8
+Homo sapiens	Bisulfite / methylome	204	54.5	13.3	165.9
+Homo sapiens	Bulk RNA-seq	1944	27.1	20.9	46.5
+Homo sapiens	ChIP-seq	1063	31.2	22.6	45.5
+Homo sapiens	m6A / MeRIP-seq	84	28	21	39.3
+Homo sapiens	scRNA/snRNA-seq	544	80.7	19.6	219
+Homo sapiens	small RNA-seq	641	15.8	10.3	26.7
+Pinus taeda	Bulk RNA-seq	13	24.3	21.5	27
+Macaca mulatta	ATAC-seq	18	75.3	48.6	83.7
+Macaca mulatta	Amplicon	57	0.2	0.1	2.1
+Macaca mulatta	Bisulfite / methylome	22	80.9	30.1	322.2
+Macaca mulatta	Bulk RNA-seq	401	27.5	16.6	43.4
+Macaca mulatta	ChIP-seq	23	35.4	18	45.5
+Macaca mulatta	scRNA/snRNA-seq	147	110.9	52	243.6
+Macaca mulatta	small RNA-seq	26	14.6	10.3	21.4
+Zea mays	ATAC-seq	20	47.1	41.5	71.7
+Zea mays	Amplicon	54	0.1	0.1	0.6
+Zea mays	Bisulfite / methylome	50	108.6	35.2	188
+Zea mays	Bulk RNA-seq	1356	24.1	20.9	29.9
+Zea mays	ChIP-seq	71	26.9	19.9	38.1
+Zea mays	m6A / MeRIP-seq	6	34.3	30	60.7
+Zea mays	scRNA/snRNA-seq	19	164.1	35	388.4
+Zea mays	small RNA-seq	143	18.7	12.8	27.6
+Medicago truncatula	Bisulfite / methylome	4	41	28.1	51.7
+Medicago truncatula	Bulk RNA-seq	176	24.9	21.6	35.9
+Medicago truncatula	ChIP-seq	5	75.7	22.8	90
+Medicago truncatula	scRNA/snRNA-seq	4	128.8	113.5	205.3
+Medicago truncatula	small RNA-seq	13	15.5	14.4	24.8
+Mus musculus	ATAC-seq	1063	42.9	26.6	62
+Mus musculus	Bisulfite / methylome	319	61.5	29.9	206.3
+Mus musculus	Bulk RNA-seq	2346	25.2	21.5	39
+Mus musculus	ChIP-seq	1091	31.5	22.6	45.7
+Mus musculus	m6A / MeRIP-seq	96	28.4	21.8	38
+Mus musculus	scRNA/snRNA-seq	1004	67.3	21.1	201.9
+Mus musculus	small RNA-seq	422	16.6	10.8	27.2
+Nicotiana benthamiana	Amplicon	28	0.2	0.1	2.5
+Nicotiana benthamiana	Bulk RNA-seq	183	23.4	20.8	35.5
+Nicotiana benthamiana	small RNA-seq	50	12.7	10.2	20.6
+Physcomitrium patens	Bulk RNA-seq	77	24.2	12.6	32.1
+Physcomitrium patens	ChIP-seq	5	19	9.8	21.4
+Physcomitrium patens	scRNA/snRNA-seq	5	11.8	7.8	27.6
+Physcomitrium patens	small RNA-seq	7	20.5	16.3	32.1
+Sus scrofa	ATAC-seq	46	50	42.5	76.6
+Sus scrofa	Amplicon	227	0.1	0	0.1
+Sus scrofa	Bisulfite / methylome	76	38.2	17.7	139.6
+Sus scrofa	Bulk RNA-seq	1442	26.6	22.3	41.7
+Sus scrofa	ChIP-seq	52	35.2	25.6	52.4
+Sus scrofa	m6A / MeRIP-seq	25	30.5	19.9	44.2
+Sus scrofa	scRNA/snRNA-seq	149	106.4	37.7	350.9
+Sus scrofa	small RNA-seq	217	14.2	10.8	23.3
+Populus trichocarpa	Bulk RNA-seq	99	22.3	15.8	32
+Populus trichocarpa	ChIP-seq	8	68.8	59.1	86.9
+Populus trichocarpa	small RNA-seq	3	6.4	4.5	10.4
+Solanum tuberosum	Amplicon	13	0.1	0	0.3
+Solanum tuberosum	Bisulfite / methylome	5	117.6	101.4	153.4
+Solanum tuberosum	Bulk RNA-seq	342	24.8	21.9	33.5
+Solanum tuberosum	ChIP-seq	5	28.1	12.9	28.9
+Solanum tuberosum	scRNA/snRNA-seq	3	30.3	21.4	197.7
+Solanum tuberosum	small RNA-seq	27	13.7	10.7	24.6
+Rattus norvegicus	ATAC-seq	43	40.8	30.5	62.6
+Rattus norvegicus	Amplicon	239	0.1	0.1	0.1
+Rattus norvegicus	Bisulfite / methylome	88	37.4	18.4	63.1
+Rattus norvegicus	Bulk RNA-seq	3119	24.9	21.4	35.8
+Rattus norvegicus	ChIP-seq	151	30	20.1	45.5
+Rattus norvegicus	m6A / MeRIP-seq	30	27.2	23.7	42.1
+Rattus norvegicus	scRNA/snRNA-seq	243	137.6	37.4	359.4
+Rattus norvegicus	small RNA-seq	325	14	9.4	23.1
+Oryza sativa	ATAC-seq	31	39.2	27.4	61.8
+Oryza sativa	Amplicon	101	0.3	0.1	5.7
+Oryza sativa	Bisulfite / methylome	109	52.9	35.1	73
+Oryza sativa	Bulk RNA-seq	1924	24	21.3	29.7
+Oryza sativa	ChIP-seq	143	24.1	19.1	32.5
+Oryza sativa	m6A / MeRIP-seq	25	24.7	21.9	34.4
+Oryza sativa	scRNA/snRNA-seq	22	52.1	16.4	363.7
+Oryza sativa	small RNA-seq	171	19.3	11.9	26.6
+Setaria viridis	Bulk RNA-seq	33	23.4	14.3	32.1
+Setaria viridis	small RNA-seq	3	27.7	21.1	27.7
+Sorghum bicolor	Amplicon	10	0.1	0	0.2
+Sorghum bicolor	Bisulfite / methylome	7	75.7	41.2	82.6
+Sorghum bicolor	Bulk RNA-seq	248	25.9	20.6	35.3
+Sorghum bicolor	ChIP-seq	4	22	18.2	31.5
+Sorghum bicolor	scRNA/snRNA-seq	3	38.9	22.6	203.5
+Sorghum bicolor	small RNA-seq	15	30.5	19.8	39.5
+Glycine max	ATAC-seq	3	45.8	43.7	55.5
+Glycine max	Amplicon	32	0.2	0.1	0.6
+Glycine max	Bisulfite / methylome	20	104.7	72.3	148.4
+Glycine max	Bulk RNA-seq	718	23.7	21.1	29.7
+Glycine max	ChIP-seq	40	28.8	21.1	38.3
+Glycine max	m6A / MeRIP-seq	3	22.2	19	27.1
+Glycine max	scRNA/snRNA-seq	6	76.6	52.4	120.1
+Glycine max	small RNA-seq	62	20.9	13.6	28
+Solanum lycopersicum	ATAC-seq	7	69.4	43.5	97.8
+Solanum lycopersicum	Amplicon	55	0.1	0.1	0.9
+Solanum lycopersicum	Bisulfite / methylome	39	85.7	32.5	119.4
+Solanum lycopersicum	Bulk RNA-seq	1029	23.3	20	29.1
+Solanum lycopersicum	ChIP-seq	30	26.6	22.4	39.9
+Solanum lycopersicum	m6A / MeRIP-seq	11	26.4	24.8	31.5
+Solanum lycopersicum	scRNA/snRNA-seq	12	139.9	52	332.2
+Solanum lycopersicum	small RNA-seq	84	19.6	11.5	29.6
+Triticum aestivum	ATAC-seq	10	62.5	51.5	82.8
+Triticum aestivum	Amplicon	67	0.1	0	0.6
+Triticum aestivum	Bisulfite / methylome	9	257.6	38.6	603.1
+Triticum aestivum	Bulk RNA-seq	890	36.2	24.1	45.5
+Triticum aestivum	ChIP-seq	27	53.1	34	86.1
+Triticum aestivum	m6A / MeRIP-seq	5	37.3	32.1	38.4
+Triticum aestivum	scRNA/snRNA-seq	3	24.1	22.2	131.8
+Triticum aestivum	small RNA-seq	77	20.1	11.7	31
+Caenorhabditis elegans	ATAC-seq	20	30.1	20.2	37.2
+Caenorhabditis elegans	Amplicon	16	0.1	0	1
+Caenorhabditis elegans	Bulk RNA-seq	1373	25.2	19.7	37.6
+Caenorhabditis elegans	Bulk RNA-seq	5	24	17.9	35.3
+Caenorhabditis elegans	ChIP-seq	202	17.8	9	27.2
+Caenorhabditis elegans	scRNA/snRNA-seq	49	34.9	16	104.9
+Caenorhabditis elegans	small RNA-seq	271	14.7	8.9	23.1
+Xenopus laevis	ATAC-seq	6	86.3	28.8	146.7
+Xenopus laevis	Amplicon	9	0.1	0.1	1.1
+Xenopus laevis	Bisulfite / methylome	3	60.4	53.6	140.8
+Xenopus laevis	Bulk RNA-seq	168	27.6	20.4	42.7
+Xenopus laevis	ChIP-seq	23	30.1	19.2	48.4
+Xenopus laevis	scRNA/snRNA-seq	6	89	59.1	344.2
+Xenopus laevis	small RNA-seq	9	20.8	8.4	33.8
+Saccharomyces cerevisiae	ATAC-seq	31	13.2	4.7	23.6
+Saccharomyces cerevisiae	Amplicon	197	2	0.3	8.3
+Saccharomyces cerevisiae	Bisulfite / methylome	10	7.8	0.3	16
+Saccharomyces cerevisiae	Bulk RNA-seq	1487	19.8	9.9	29.3
+Saccharomyces cerevisiae	ChIP-seq	586	11.5	6	19
+Saccharomyces cerevisiae	m6A / MeRIP-seq	9	6.2	4.5	10.5
+Saccharomyces cerevisiae	scRNA/snRNA-seq	25	41.3	10.5	153.9
+Saccharomyces cerevisiae	small RNA-seq	34	18.3	9.3	23.8
+Danio rerio	ATAC-seq	79	51.5	32	76.7
+Danio rerio	Amplicon	90	0.1	0.1	0.6
+Danio rerio	Bisulfite / methylome	70	32.1	12.5	84.7
+Danio rerio	Bulk RNA-seq	2007	25.1	20.5	38.5
+Danio rerio	ChIP-seq	76	28.5	20.7	39.3
+Danio rerio	m6A / MeRIP-seq	10	26	23.6	41
+Danio rerio	scRNA/snRNA-seq	305	58.6	16.3	193.4
+Danio rerio	small RNA-seq	71	14.7	10.7	23.7

@@ -31,8 +31,8 @@ test_that("parameters: params beat spec fields, spec fields beat defaults, and e
   spec <- list(population = list(generations = "F6", parents = list("B73", "Mo17", "CML247", "Oh43")))
   a <- simitall:::.suite_args("suite_genotype_cross", spec, list(suite_genotype_cross = list(snp_rate = 0.05)))
   expect_equal(a$args$snp_rate, 0.05)
-  expect_equal(a$source[["snp_rate"]], "params")
-  expect_equal(a$source[["self_generations"]], "spec population.generations")
+  expect_equal(a$source[["snp_rate"]], "from params")
+  expect_equal(a$source[["self_generations"]], "from study_spec field population.generations")
   expect_equal(simitall:::.suite_count(a$args$self_generations, filial = TRUE), 5L)   # F6 = F1 + 5 selfings
   expect_equal(simitall:::.suite_count(a$args$n_founders), 4L)                         # four parent names
   tab <- simitall_simulator_parameters("simulate_chipseq")
@@ -347,7 +347,7 @@ test_that("breeding notation fields reach the cross; the first given alternative
   a <- simitall:::.suite_args("suite_genotype_cross", list(population = list(backcross_generations = 1, self_generations = 4, generations = 9)))
   expect_equal(a$args$backcross_generations, 1)
   expect_equal(a$args$self_generations, 4)
-  expect_equal(unname(a$source["self_generations"]), "spec population.self_generations")
+  expect_equal(unname(a$source["self_generations"]), "from study_spec field population.self_generations")
   a <- simitall:::.suite_args("suite_genotype_cross", list(population = list(generations = 6)))
   expect_equal(a$args$self_generations, 6)
 })

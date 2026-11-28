@@ -273,13 +273,13 @@
     ex$true_effect <- "per feature: features[].file, column effect"
     ex$effect_scale <- unique(vapply(x$features, `[[`, "", "effect_scale"))[1]
   }
-  if (outcome_goal && !isTRUE(x$has_outcome)) ex$outcome_note <- if (length(x$features)) "the primary outcome is not written (assay-only design): the goal is in the count assays listed under features" else
-    "the primary outcome is not written (assay-only design) and no count assay took the goal: the goal truth here is not observable in the data"
+  if (outcome_goal && !isTRUE(x$has_outcome)) ex$outcome_note <- if (length(x$features)) "the primary outcome is not written (assay-only design): the goal is in the assays listed under features" else
+    "the primary outcome is not written (assay-only design) and no assay took the goal: the goal truth here is not observable in the data"
   if (length(x$features)) ex$features <- x$features
   rest <- setdiff(x$assay_routes, paste0("assay_", names(x$features)))
   if (outcome_goal && length(rest) && g$goal %in% c("interaction", "time_course", "trend"))
     ex$features_note <- sprintf("%s: features carry condition-level differences only; this goal is planted on the primary outcome%s",
-      paste(sub("^assay_", "", rest), collapse = ", "), if (length(x$features)) " and the count assays listed under features" else "")
+      paste(sub("^assay_", "", rest), collapse = ", "), if (length(x$features)) " and the assays listed under features" else "")
   base <- .suite_goal_truth(g, truth, frame, p)
   base[names(ex)] <- ex
   if (length(base$variables)) base$columns <- as.list(vapply(unlist(base$variables), function(v) if (v %in% names(p$col)) as.character(p$col[[v]]) else v, ""))
@@ -336,4 +336,51 @@
   x[, -1] <- m
   utils::write.table(x, file, sep = "\t", row.names = FALSE, quote = FALSE)
   data.frame(feature_id = ids[pick], term = term, effect = if (is.null(per_unit)) lfc else lfc / per_unit, change = lfc, stringsAsFactors = FALSE)
+}
+
+# The features an assay planted for its condition's levels, in one table: feature_id (region_id and coordinates for
+# region assays), condition, effect. kind = features | regions; effect_scale says what effect is.
+.suite_assay_condition_truth <- function(route, at, truth, outdir) {
+  rd <- function(f) if (!is.null(f) && file.exists(file.path(outdir, f))) utils::read.delim(file.path(outdir, f), stringsAsFactors = FALSE, check.names = FALSE)
+  feat <- function(id, cond, eff) data.frame(feature_id = as.character(id), condition = as.character(cond), effect = as.numeric(eff), stringsAsFactors = FALSE)
+  lfc <- "log2 fold change, condition level vs the reference level"
+  if (route %in% c("assay_eqtl", "assay_rnaseq", "assay_single_cell", "assay_small_rnaseq", "assay_microbiome")) {
+    ct <- at$counts %||% truth$counts
+    rows <- lapply(names(ct$de_genes), function(cond) { g <- unlist(ct$de_genes[[cond]]); if (length(g)) feat(names(g), cond, g) })
+    tab <- do.call(rbind, rows)
+    if (is.null(tab)) return(NULL)
+    return(list(kind = "features", table = tab, effect_scale = lfc, source = ct$file %||% "counts.tsv", planted_by = "condition truth of the count simulator (de_genes)"))
+  }
+  if (route == "assay_chip_seq") {
+    dt <- rd(at$differential); if (is.null(dt)) return(NULL)
+    return(list(kind = "features", table = feat(dt$peak_id, dt$condition, dt$effect_log2), effect_scale = paste(lfc, "(binding)"),
+                source = at$differential, planted_by = "simulate_chipseq differential_binding_fraction / differential_effect_log2"))
+  }
+  if (route == "assay_atac_seq") {
+    dt <- rd(at$differential); pk <- rd(at$peaks); if (is.null(dt) || is.null(pk)) return(NULL)
+    i <- match(dt$peak_id, pk$peak_id)
+    tab <- data.frame(feature_id = dt$peak_id, region_id = dt$peak_id, chr = pk$seqname[i], start = pk$start[i], end = pk$end[i],
+                      condition = dt$condition, effect = dt$effect_log2, stringsAsFactors = FALSE)
+    return(list(kind = "regions", table = tab, effect_scale = paste(lfc, "(accessibility)"), source = at$differential,
+                planted_by = "simulate_atacseq differential_fraction / differential_effect_log2"))
+  }
+  if (route == "assay_methylation") {
+    dt <- rd(at$dmr_truth %||% "methylation/methylation.dmr_truth.tsv"); if (is.null(dt)) return(NULL)
+    sc <- "methylation difference (proportion methylated), condition level vs the reference level"
+    if (!is.null(at$files$beta)) return(list(kind = "features", table = feat(dt$feature_id, dt$condition, dt$delta), effect_scale = sc,
+                                             source = at$dmr_truth, planted_by = "simulate_methylation n_dmrs / dmr_delta"))
+    tab <- data.frame(feature_id = dt$dmr_id, region_id = dt$dmr_id, chr = dt$chr, start = dt$start, end = dt$end,
+                      condition = dt$condition, effect = dt$delta, stringsAsFactors = FALSE)
+    return(list(kind = "regions", table = tab, effect_scale = sc, source = at$dmr_truth, planted_by = "simulate_methylation n_dmrs / dmr_delta"))
+  }
+  if (route == "assay_m6a") {
+    pt <- rd(at$files$peak_truth); if (is.null(pt)) return(NULL)
+    cc <- grep("^log2_ratio_change_", names(pt), value = TRUE)
+    tab <- do.call(rbind, lapply(cc, function(k) feat(pt$window_id, sub("^log2_ratio_change_", "", k), pt[[k]])))
+    if (is.null(tab)) return(NULL)
+    tab <- tab[tab$effect != 0, , drop = FALSE]
+    return(list(kind = "features", table = tab, effect_scale = "log2 change of the IP/input ratio, condition level vs the reference level",
+                source = at$files$peak_truth, planted_by = "simulate_merip dm_fraction / dm_delta"))
+  }
+  NULL
 }

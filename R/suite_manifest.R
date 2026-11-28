@@ -25,7 +25,9 @@
     if (is.null(out)) data.frame(feature_id = character(), condition = character(), effect = numeric()) else out
   }
   # the analysis goal's features (sim_truth.json goal_truth.features): feature_id, term, effect, change
-  goal_entry <- function(gf) if (!is.null(gf)) list(goal = truth$goal_truth$goal, file = gf$file, term = gf$term, effect_scale = gf$effect_scale)
+  goal_entry <- function(gf) if (!is.null(gf)) list(goal = truth$goal_truth$goal, file = gf$file, term = gf$term, effect_scale = gf$effect_scale,
+                                                     kind = gf$kind %||% "features", n_features = gf$n_features)
+  gfe <- function(id) goal_entry(truth$goal_truth$features[[id]])
   rd <- function(f) utils::read.delim(file.path(outdir, f), stringsAsFactors = FALSE, check.names = FALSE)
   data <- list()
   add <- function(e) data[[length(data) + 1]] <<- e
@@ -57,7 +59,8 @@
     add(list(id = "chip_seq", data_type = "peak_counts_long", assay = "chip_seq",
              files = list(counts = "chipseq/chip.peak_counts.tsv", libraries = "chipseq/chip.sample_metadata.tsv"),
              truth = list(kind = "features", term = x$condition_term %||% cond_term, large = 1,
-                          file = wtruth(data.frame(feature_id = dt$peak_id, condition = dt$condition, effect = dt$effect_log2), "chip_seq"))))
+                          file = wtruth(data.frame(feature_id = dt$peak_id, condition = dt$condition, effect = dt$effect_log2), "chip_seq"),
+                          goal = gfe("chip_seq"))))
   }
   if (!is.null(a$assay_atac_seq)) {
     x <- a$assay_atac_seq
@@ -67,7 +70,8 @@
              files = list(reads = "atacseq/atac.read_positions.tsv", libraries = "atacseq/library_to_unit.tsv"),
              truth = list(kind = "regions", term = x$condition_term %||% cond_term, large = 1,
                           file = wtruth(data.frame(region_id = dt$peak_id, chr = pk$seqname[i], start = pk$start[i], end = pk$end[i],
-                                                   condition = dt$condition, effect = dt$effect_log2), "atac_seq"))))
+                                                   condition = dt$condition, effect = dt$effect_log2), "atac_seq"),
+                          goal = gfe("atac_seq"))))
   }
   if (!is.null(a$assay_methylation)) {
     x <- a$assay_methylation; f <- x$files
@@ -75,13 +79,15 @@
     if (!is.null(f$beta)) {
       add(list(id = "methylation", data_type = "methylation_beta", assay = "methylation_array", files = list(beta = f$beta),
                truth = list(kind = "features", term = cond_term,
-                            file = wtruth(data.frame(feature_id = dt$feature_id, condition = dt$condition, effect = dt$delta), "methylation"))))
+                            file = wtruth(data.frame(feature_id = dt$feature_id, condition = dt$condition, effect = dt$delta), "methylation"),
+                            goal = gfe("methylation"))))
     } else {
       add(list(id = "methylation", data_type = "bisulfite_counts", assay = "methylation",
                files = list(sites = f$sites, methylated = f$methylated, coverage = f$coverage),
                truth = list(kind = "regions", term = cond_term,
                             file = wtruth(data.frame(region_id = dt$dmr_id, chr = dt$chr, start = dt$start, end = dt$end,
-                                                     condition = dt$condition, effect = dt$delta), "methylation"))))
+                                                     condition = dt$condition, effect = dt$delta), "methylation"),
+                            goal = gfe("methylation"))))
     }
   }
   if (!is.null(a$assay_m6a)) {
@@ -92,7 +98,7 @@
                                                              effect = pt[[k]], stringsAsFactors = FALSE)))
     long <- if (is.null(long)) data.frame(feature_id = character(), condition = character(), effect = numeric()) else long[long$effect != 0, , drop = FALSE]
     add(list(id = "m6a", data_type = "ip_input_counts", assay = "m6a_seq", files = list(ip = f$ip, input = f$input, windows = f$windows),
-             truth = list(kind = "features", term = cond_term, file = wtruth(long, "m6a"))))
+             truth = list(kind = "features", term = cond_term, file = wtruth(long, "m6a"), goal = gfe("m6a"))))
   }
   if (!is.null(truth$genetics)) {
     add(list(id = "genetics", data_type = "genotypes", assay = "genotypes", files = list(vcf = truth$genetics$genotypes),

@@ -103,15 +103,25 @@
       if (!is.null(sv) && length(sv)) break
     }
     if (!is.null(sv) && length(sv)) {
-      args[a] <- list(sv); src[a] <- paste0("spec ", sf)
+      args[a] <- list(sv); src[a] <- .suite_spec_source(spec, sf)
     } else {
       v <- .suite_parse_value(tab$value[i], tab$type[i])
-      if (!is.null(v)) { args[a] <- list(v); src[a] <- "default (simulator_parameters.tsv)" }
+      if (!is.null(v)) { args[a] <- list(v); src[a] <- "default" }
     }
   }
   user <- params[[simulator]] %||% list()
-  for (a in names(user)) { args[a] <- list(user[[a]]); src[a] <- "params" }
+  for (a in names(user)) { args[a] <- list(user[[a]]); src[a] <- "from params" }
   list(args = args, source = src)
+}
+
+# Where a spec value came from. Biodes lists what it filled in itself under spec$assumptions (keyed by field
+# path); a field it did not mark there was read from the question: "from the text (study_spec field X)".
+# A marked field, or a spec with no question, is "from study_spec field X".
+.suite_spec_source <- function(spec, field) {
+  keys <- as.character(names(spec$assumptions) %||% character())
+  assumed <- any(keys == field | startsWith(keys, paste0(field, ".")) | startsWith(field, paste0(keys, ".")))
+  q <- paste(unlist(spec$question), collapse = " ")
+  if (!assumed && nzchar(trimws(q))) sprintf("from the text (study_spec field %s)", field) else sprintf("from study_spec field %s", field)
 }
 
 #' Which simulators a Biodes design will run
@@ -168,7 +178,7 @@ simitall_routes <- function(biodes_dir, params = NULL) {
   tab <- .suite_tsv("simulator_parameters")
   q <- tab[tab$simulator %in% names(args) & nzchar(tab$ask), , drop = FALSE]
   src_of <- function(i) { v <- unname(args[[q$simulator[i]]]$source[q$argument[i]]); if (is.na(v)) "" else v }
-  q <- q[!vapply(seq_len(nrow(q)), function(i) src_of(i) == "params" || startsWith(src_of(i), "spec"), logical(1)), , drop = FALSE]
+  q <- q[!vapply(seq_len(nrow(q)), function(i) src_of(i) == "from params" || startsWith(src_of(i), "from the text"), logical(1)), , drop = FALSE]
   # only arguments this design uses (e.g. prevalence only for a binary outcome); no-default ones always apply
   q <- q[!nzchar(q$value) | vapply(seq_len(nrow(q)), function(i) q$argument[i] %in% names(args[[q$simulator[i]]]$args), logical(1)), , drop = FALSE]
   if (nrow(q)) {
@@ -181,8 +191,9 @@ simitall_routes <- function(biodes_dir, params = NULL) {
 #' Every parameter a simulator takes
 #'
 #' Lists all arguments of a simitall simulator with the function's own default,
-#' the value the Biodes bridge uses (`inst/suite/simulator_parameters.tsv`) and
-#' the spec field that can set it. Use it to see what can be passed through
+#' the value the Biodes bridge uses (`inst/suite/simulator_parameters.tsv`), the
+#' spec field that can set it, what it changes (`note`), its unit, typical range,
+#' source (guideline or paper) and the question to ask (`ask`). Use it to see what can be passed through
 #' `params` in [simitall_from_biodes()].
 #'
 #' @param simulator A simulator name as in `inst/suite/simulators.tsv`, e.g.
@@ -207,5 +218,7 @@ simitall_simulator_parameters <- function(simulator) {
   data.frame(argument = all_args, function_default = unname(fdef),
              bridge_value = ifelse(is.na(i), NA, tab$value[i]),
              spec_field = ifelse(is.na(i), NA, tab$spec_field[i]),
-             note = ifelse(is.na(i), NA, tab$note[i]), stringsAsFactors = FALSE)
+             note = ifelse(is.na(i), NA, tab$note[i]), unit = ifelse(is.na(i), NA, tab$unit[i]),
+             range = ifelse(is.na(i), NA, tab$range[i]), source = ifelse(is.na(i), NA, tab$source[i]),
+             ask = ifelse(is.na(i), NA, tab$ask[i]), stringsAsFactors = FALSE)
 }

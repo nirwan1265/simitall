@@ -39,7 +39,12 @@ Only the three files Biodes `write_design_package()` writes:
 
 Nothing is assumed silently. Where the spec leaves a value open (effect size, residual SD, heritability,
 number of genes), Simitall uses the default in [`inst/suite/simulator_parameters.tsv`](inst/suite/simulator_parameters.tsv)
-and records it under `assumptions` in `sim_truth.json`.
+and records it under `assumptions` in `sim_truth.json`. Every row of that table gives the value, its unit, a typical
+range, what it changes, its source (ENCODE guidelines, Landt et al. 2012, the csaw and DiffBind papers, Ziller et al.
+2015, 10x Genomics, ...) and the question to ask; `simitall_simulator_parameters("simulate_chipseq")` lists them.
+Sequencing libraries are smaller than real ones for speed; `sim_truth.json` records the real median depth for the
+organism and technique (from Biodes' archive of SRA runs, [`inst/suite/real_depth.tsv`](inst/suite/real_depth.tsv))
+and the scale factor.
 
 ## What Simitall writes
 
@@ -60,7 +65,7 @@ Into the design folder (or `outdir`):
 | Key | What it holds |
 |---|---|
 | `columns`, `model`, `design`, `outcome_type`, `seed` | how the spec's model terms map to sample-sheet columns, the model simulated, the design, outcome type, seed |
-| `goal_truth` | the true answer to the study's question: goal type (treatment effect, interaction, trend, regression, survival, ...), the terms, `true_effect`, and per-level values such as `difference_of_differences` |
+| `goal_truth` | the true answer to the study's question: goal type (treatment effect, interaction, trend, regression, survival, ...), the terms, `true_effect`, and per-level values such as `difference_of_differences`; `features` lists the assays that carry the goal (genes, peaks, regions, DMRs, m6A sites) and their `truth/<assay>_goal.tsv` |
 | `treatment_effects` | planted effect of every level of every treatment factor |
 | `interaction_effects` | planted interaction effects |
 | `adjustment_effects` | planted effects of adjustment covariates (ANCOVA, sex, baseline) |
@@ -71,6 +76,7 @@ Into the design folder (or `outdir`):
 | `within_subject` | correlation structure for repeated measures (e.g. AR(1) and its rho) |
 | `secondary_traits`, `agreement` | correlated secondary traits and planted rater agreement |
 | `genetics` | heritability, phenotype model and paths into `genetic_truth/` |
+| `assays` | per assay: its truth files, `parameters` and `parameter_source` (`default`, `from study_spec field X`, `from the text (study_spec field X)` or `from params`), and `depth` (simulated vs real reads per library for the organism, with the scale factor) |
 | `assumptions` | every value Simitall chose because the spec left it open, in plain words |
 
 These key names are a contract with Bioana and BioCore; they are not renamed without notice.

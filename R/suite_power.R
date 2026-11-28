@@ -121,9 +121,16 @@ simitall_power_sweep <- function(x, reps = NULL, n_sim = NULL, alpha = NULL, eff
         k <- paste0("goal features: ", a$goal_recovery$goal %||% "goal", " (", a$data_type, ")")
         found_goal[[k]] <- c(found_goal[[k]], as.numeric(a$goal_recovery$tpr))
       }
-      for (a in Filter(function(z) identical(z$data_type, "feature_counts"), an)) {
+      # every data set Bioana scored against its truth (counts, peaks, regions, DMRs, m6A sites): share of the planted
+      # features it found per contrast (tpr_large: true changes of at least truth.large; else tpr)
+      for (id in names(an)) {
+        a <- an[[id]]
+        if (identical(a$data_type, "outcome")) next
         for (cr in a$recovery %||% list()) {
-          if (!is.null(cr$contrast) && !is.null(cr$tpr_large) && !is.na(cr$tpr_large)) found[[cr$contrast]] <- c(found[[cr$contrast]], cr$tpr_large)
+          v <- cr$tpr_large %||% cr$tpr
+          if (is.null(cr$contrast) || is.null(v) || is.na(v)) next
+          k <- paste0(id, " (", a$data_type, "): ", cr$contrast)
+          found[[k]] <- c(found[[k]], as.numeric(v))
         }
       }
       for (a in an$outcome$anova %||% list()) {
@@ -163,9 +170,9 @@ simitall_power_sweep <- function(x, reps = NULL, n_sim = NULL, alpha = NULL, eff
     for (ct in names(found)) {
       f <- found[[ct]]
       rows[[length(rows) + 1]] <- data.frame(
-        reps = r, n_units = n_units, term = paste0("DE genes: ", ct), factor = "share of genes with a true 2-fold change found (counts.tsv)",
+        reps = r, n_units = n_units, term = paste0("features: ", ct), factor = "share of planted features with a true change >= truth.large found (Bioana recovery)",
         role = "treatment", simulated_effect = TRUE, goal = truth$goal_truth$goal %||% NA_character_,
-        goal_term = is.null(truth$goal_truth$features) && (truth$goal_truth$goal %||% "treatment_effect") == "treatment_effect", power = mean(f),
+        goal_term = !any(startsWith(names(found_goal), "goal")) && (truth$goal_truth$goal %||% "treatment_effect") == "treatment_effect", power = mean(f),
         mc_se = if (length(f) > 1) stats::sd(f) / sqrt(length(f)) else NA_real_, n_fits = length(f), stringsAsFactors = FALSE)
     }
   }

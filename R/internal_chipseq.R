@@ -169,9 +169,8 @@
   }
   if (n_background > 0L) {
     seqname <- sample(names(genome), n_background, TRUE, prob = lengths)
-    centers <- vapply(seq_len(n_background), function(i) {
-      sample.int(lengths[[seqname[i]]], 1L)
-    }, integer(1L))
+    centers <- as.integer(ceiling(stats::runif(n_background) * unname(lengths[seqname])))
+    centers <- pmax(1L, centers)
     result[[2L]] <- data.frame(
       seqname = seqname, center = centers, source_peak_id = NA_character_,
       stringsAsFactors = FALSE
@@ -270,15 +269,28 @@
 }
 
 .simitall_chip_overlap <- function(seqname, position, peaks) {
+  # reads inside any peak: peaks sorted by start, a read is in the union when it lies before the running max end
   result <- rep(FALSE, length(position))
   for (chr in intersect(unique(seqname), unique(peaks$seqname))) {
     read_index <- which(seqname == chr)
-    intervals <- peaks[peaks$seqname == chr, , drop = FALSE]
-    result[read_index] <- vapply(position[read_index], function(x) {
-      any(x >= intervals$start & x <= intervals$end)
-    }, logical(1L))
+    iv <- peaks[peaks$seqname == chr, , drop = FALSE]
+    iv <- iv[order(iv$start), , drop = FALSE]
+    run_end <- cummax(iv$end)
+    k <- findInterval(position[read_index], iv$start)
+    result[read_index] <- k > 0L & position[read_index] <= run_end[pmax(k, 1L)]
   }
   result
+}
+
+# reads per peak (start <= read_position <= end), by binary search on the sorted read positions of each chromosome
+.simitall_chip_peak_counts <- function(seqname, position, peaks) {
+  out <- integer(nrow(peaks))
+  for (chr in unique(peaks$seqname)) {
+    sp <- sort(position[seqname == chr])
+    i <- which(peaks$seqname == chr)
+    out[i] <- findInterval(peaks$end[i], sp) - findInterval(peaks$start[i] - 1, sp)
+  }
+  out
 }
 
 .simitall_chip_add_duplicates <- function(positions, duplicate_rate) {

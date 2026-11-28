@@ -31,6 +31,7 @@ simulate_chipseq(
   sample_effect_sd = 0.12,
   n_reads = 100000L,
   input_reads = n_reads,
+  input_design = c("per_library", "per_condition"),
   read_length = 50L,
   fragment_mean = 180,
   fragment_sd = 30,
@@ -105,6 +106,11 @@ dependent binding in each non-reference condition.}
 \item{n_reads}{ChIP reads generated per library.}
 
 \item{input_reads}{Matched input-control reads generated per library.}
+
+\item{input_design}{\code{"per_library"} (one matched input per ChIP library,
+ENCODE's matching replicate structure) or \code{"per_condition"} (one input
+per condition, shared by its libraries; written with the condition's first
+library).}
 
 \item{read_length}{Single-end read length.}
 

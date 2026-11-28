@@ -81,7 +81,8 @@
        counts_truth = list(n_genes = nrow(counts), condition_term = ctx$cond_term, batch_term = attr(d, "batch_term"),
                            reference = attr(d, "levels")[1], de_fraction = a$args$condition_effect_fraction,
                            de_log2fc_sd = a$args$condition_effect_sd, batch_effect_sd = a$args$batch_effect_sd,
-                           hidden_factors = latent, de_genes = .suite_de_truth(res$condition_truth)))
+                           hidden_factors = latent, de_genes = .suite_de_truth(res$condition_truth)),
+       truth = list(depth = .suite_depth("assay_rnaseq", ctx$spec, mean(colSums(as.matrix(counts[, -1, drop = FALSE]))), "reads (counts) per library")))
 }
 
 # eQTL: each unit carries its line's genotypes; cis/trans eQTL plus treatment effects.
@@ -107,7 +108,8 @@
        counts_truth = list(n_genes = nrow(counts), condition_term = ctx$cond_term, batch_term = attr(d, "batch_term"),
                            reference = attr(d, "levels")[1], de_genes = .suite_de_truth(res$condition_truth)),
        truth = list(n_eqtl = nrow(et), n_cis = sum(et$type == "cis"), n_trans = sum(et$type == "trans"),
-                    eqtl_truth = "eqtl/eqtl.eqtl_truth.tsv"))
+                    eqtl_truth = "eqtl/eqtl.eqtl_truth.tsv",
+                    depth = .suite_depth("assay_eqtl", ctx$spec, mean(colSums(as.matrix(counts[, -1, drop = FALSE]))), "reads (counts) per library")))
 }
 
 # Single-cell RNA-seq: cells per unit; counts.tsv = pseudobulk (sum over cells) per unit.
@@ -132,7 +134,9 @@
                                                  level = "cell", scores = "single_cell/sc.latent_scores.tsv", loadings = "single_cell/sc.latent_loadings.tsv"),
                            de_genes = .suite_de_truth(res$condition_truth)),
        truth = list(n_cells = nrow(cells), cell_types = as.list(table(cells$cell_type)),
-                    marker_truth = "single_cell/sc.marker_truth.tsv", cell_metadata = "single_cell/sc.cell_metadata.tsv"))
+                    marker_truth = "single_cell/sc.marker_truth.tsv", cell_metadata = "single_cell/sc.cell_metadata.tsv",
+                    depth = .suite_depth("assay_single_cell", ctx$spec, mean(colSums(as.matrix(counts[, -1, drop = FALSE]))),
+                                         "molecules per unit (all its cells summed)")))
 }
 
 .suite_peak_genome <- function(ctx, dir) {
@@ -148,16 +152,23 @@
   d <- .suite_unit_design(ctx$meta, ctx$frame, ctx$p, ctx$cond_term, ctx$uncovered)
   cdir <- file.path(ctx$outdir, "chipseq"); dir.create(cdir, showWarnings = FALSE)
   g <- .suite_peak_genome(ctx, cdir)
-  a <- .suite_args("simulate_chipseq", ctx$spec, ctx$params)
+  a <- .suite_goal_log2(.suite_args("simulate_chipseq", ctx$spec, ctx$params), "differential_effect_log2", ctx)
+  # input depth = input_depth_ratio x ChIP reads (Landt et al. 2012: at least equal to the ChIP depth)
+  cargs <- a$args[setdiff(names(a$args), "input_depth_ratio")]
+  cargs$input_reads <- as.integer(round(as.numeric(a$args$input_depth_ratio %||% 1) * as.numeric(a$args$n_reads %||% 100000)))
   res <- .suite_call(simulate_chipseq,
                      list(genome_fa = g$fasta, out_prefix = file.path(cdir, "chip"), annotation_gff3 = g$gff3,
-                          conditions = attr(d, "levels"), design = d, seed = ctx$seed), a$args)
+                          conditions = attr(d, "levels"), design = d, seed = ctx$seed), cargs)
   pk <- utils::read.delim(res$peaks, stringsAsFactors = FALSE)
   dt <- utils::read.delim(res$differential_truth, stringsAsFactors = FALSE)
   list(paths = unlist(res), args = a,
        truth = list(n_peaks = nrow(pk), n_differential = nrow(dt), condition_term = ctx$cond_term,
                     reference = attr(d, "levels")[1], peaks = "chipseq/chip.truth_peaks.tsv",
                     differential = "chipseq/chip.differential_binding_truth.tsv",
+                    inputs = list(design = a$args$input_design %||% "per_library", reads_per_input = cargs$input_reads,
+                                  depth_ratio = as.numeric(a$args$input_depth_ratio %||% 1)),
+                    depth = .suite_depth("assay_chip_seq", ctx$spec, as.numeric(a$args$n_reads), "ChIP reads per library",
+                                         genome_bp = .suite_args("suite_peak_genome", ctx$spec, ctx$params)$args$chromosome_length),
                     library_to_unit = "chipseq/chip.sample_metadata.tsv (column sample = sample_id)"))
 }
 
@@ -166,7 +177,7 @@
   d <- .suite_unit_design(ctx$meta, ctx$frame, ctx$p, ctx$cond_term, ctx$uncovered)
   adir <- file.path(ctx$outdir, "atacseq"); dir.create(adir, showWarnings = FALSE)
   g <- .suite_peak_genome(ctx, adir)
-  a <- .suite_args("simulate_atacseq", ctx$spec, ctx$params)
+  a <- .suite_goal_log2(.suite_args("simulate_atacseq", ctx$spec, ctx$params), "differential_effect_log2", ctx)
   lev <- attr(d, "levels")
   per <- table(factor(d$condition, levels = lev))
   res <- .suite_call(simulate_atacseq,
@@ -188,7 +199,9 @@
                     reference = lev[1], peaks = "atacseq/atac.truth_peaks.tsv",
                     differential = "atacseq/atac.differential_accessibility_truth.tsv",
                     library_to_unit = "atacseq/library_to_unit.tsv",
-                    unused_libraries = sum(is.na(lib$sample_id))))
+                    unused_libraries = sum(is.na(lib$sample_id)),
+                    depth = .suite_depth("assay_atac_seq", ctx$spec, as.numeric(a$args$n_reads), "reads per library",
+                                         genome_bp = .suite_args("suite_peak_genome", ctx$spec, ctx$params)$args$chromosome_length)))
 }
 
 .suite_assay_runner <- function(simulator) {
@@ -249,7 +262,7 @@
     na$args$n_genes <- a$args$n_features_native %||% na$args$n_genes
     res <- .suite_call(get(fb, envir = asNamespace("simitall")),
                        list(out_prefix = file.path(odir, kind), replicate_mode = "biological", design = d, seed = ctx$seed),
-                       na$args[setdiff(names(na$args), "n_features_native")])
+                       na$args[setdiff(names(na$args), c("n_features_native", "library_depth"))])
     counts <- utils::read.delim(res$counts, check.names = FALSE)
     sm <- utils::read.delim(res$sample_metadata, stringsAsFactors = FALSE)
     names(counts)[-1] <- sm$sample[match(names(counts)[-1], sm$library_id)]
@@ -257,7 +270,7 @@
                   why = sprintf("no %s template for organism '%s' (simitall_templates()); native negative binomial", kind, ctx$spec$organism %||% "?"))
     ct <- res$condition_truth
   } else {
-    targs <- a$args[setdiff(names(a$args), c("template", "n_features_native"))]
+    targs <- a$args[setdiff(names(a$args), c("template", "n_features_native", "library_depth"))]
     res <- .suite_call(simulate_counts_from_template,
                        list(template = pick$id, design = d, out_prefix = file.path(odir, kind), seed = ctx$seed), targs)
     counts <- utils::read.delim(res$counts, check.names = FALSE)
@@ -269,7 +282,8 @@
   list(paths = c(counts = path, condition_truth = ct), args = a,
        counts_truth = list(n_genes = nrow(counts), condition_term = ctx$cond_term, batch_term = attr(d, "batch_term"),
                            reference = attr(d, "levels")[1], feature_type = kind, de_genes = .suite_de_truth(ct)),
-       truth = c(list(template_choice = tinfo), list(condition_truth = sub(paste0("^", ctx$outdir, "/"), "", ct))))
+       truth = c(list(template_choice = tinfo), list(condition_truth = sub(paste0("^", ctx$outdir, "/"), "", ct),
+                 depth = .suite_depth(paste0("assay_", kind), ctx$spec, mean(colSums(as.matrix(counts[, -1, drop = FALSE]))), "reads (counts) per library"))))
 }
 
 # DNA methylation: real template of the same species / kingdom (methylation_counts), else native CG/CHG/CHH
@@ -279,7 +293,7 @@
   d <- d0[match(ctx$meta$sample_id, d0$sample), , drop = FALSE]          # files in layout order
   attr(d, "levels") <- attr(d0, "levels"); attr(d, "batch_term") <- attr(d0, "batch_term")
   a <- .suite_args("simulate_methylation", ctx$spec, ctx$params)
-  if ("methylation_array" %in% .suite_norm(ctx$spec$assays) && !identical(unname(a$source["platform"]), "params")) a$args$platform <- "array"
+  if ("methylation_array" %in% .suite_norm(ctx$spec$assays) && !identical(unname(a$source["platform"]), "from params")) a$args$platform <- "array"
   array <- identical(a$args$platform, "array")
   pick <- .suite_pick_template(if (array) "methylation_array" else c("methylation", "wgbs", "rrbs", "bisulfite_seq"),
                                ctx$spec, a$args$template, kind = if (array) "beta" else "methylation_counts")
@@ -301,6 +315,9 @@
   rel <- function(x) sub(paste0("^", ctx$outdir, "/"), "", x)
   list(paths = unlist(res[setdiff(names(res), "truth")]), args = a,
        truth = c(res$truth, list(why = why, dmr_truth = rel(res$dmr_truth),
+                                 depth = c(.suite_depth("assay_methylation", ctx$spec, NA_real_, "reads per library"),
+                                           list(simulated_mean_coverage = res$truth$mean_coverage %||% a$args$mean_coverage,
+                                                coverage_note = "simulated as reads per cytosine; Ziller et al. 2015 recommend 5-15x per sample with >= 2 replicates")),
                                  files = lapply(res[setdiff(names(res), c("truth", "dmr_truth"))], rel))))
 }
 
@@ -320,5 +337,45 @@
   res <- .suite_call(simulate_merip, fixed, a$args[setdiff(names(a$args), "template")])
   rel <- function(x) sub(paste0("^", ctx$outdir, "/"), "", x)
   list(paths = unlist(res[setdiff(names(res), "truth")]), args = a,
-       truth = c(res$truth, list(why = why, files = lapply(res[setdiff(names(res), "truth")], rel))))
+       truth = c(res$truth, list(why = why, files = lapply(res[setdiff(names(res), "truth")], rel),
+                                 depth = .suite_depth("assay_m6a", ctx$spec,
+                                                      tryCatch(mean(colSums(as.matrix(utils::read.delim(res$input, check.names = FALSE)[, -1, drop = FALSE]))), error = function(e) NA_real_),
+                                                      "input reads per library (in the simulated windows)"))))
+}
+
+# Biodes goal_effect stated on log2 for a treatment_effect goal: the assay's differential effect follows it.
+.suite_goal_log2 <- function(a, arg, ctx) {
+  v <- ctx$goal_log2
+  if (is.null(v) || identical(unname(a$source[arg]), "from params")) return(a)
+  a$args[[arg]] <- abs(as.numeric(v)); a$source[[arg]] <- ctx$goal_log2_source
+  a
+}
+
+# Sequencing depth of an assay next to the real median for the organism and technique (inst/suite/real_depth.tsv,
+# from Biodes' published-practice archive of SRA runs). Simulated libraries are smaller for speed; the scale factor
+# says by how much. For ChIP/ATAC the synthetic genome is scaled too (genome_bp), so reads per kb are compared.
+.suite_depth <- function(route, spec, simulated, what, genome_bp = NULL) {
+  tech <- c(assay_chip_seq = "ChIP-seq", assay_atac_seq = "ATAC-seq", assay_rnaseq = "Bulk RNA-seq", assay_eqtl = "Bulk RNA-seq",
+            assay_single_cell = "scRNA/snRNA-seq", assay_small_rnaseq = "small RNA-seq", assay_methylation = "Bisulfite / methylome",
+            assay_m6a = "m6A / MeRIP-seq", assay_microbiome = "Amplicon")[[route]]
+  tab <- .suite_tsv("real_depth")
+  org <- trimws(paste(unlist(spec$organism), collapse = " "))
+  r <- tab[tab$technique == tech & tolower(tab$organism) == tolower(org), , drop = FALSE]
+  real <- if (nrow(r)) as.numeric(r$mreads_median[1]) * 1e6 else NA_real_
+  out <- list(technique = tech, simulated = if (is.finite(simulated)) round(simulated) else NULL, simulated_unit = what,
+              real_median_reads_per_library = if (is.finite(real)) real,
+              real_iqr_reads = if (nrow(r)) c(as.numeric(r$mreads_q25[1]), as.numeric(r$mreads_q75[1])) * 1e6,
+              real_n_designs = if (nrow(r)) as.integer(r$n_designed[1]),
+              organism = if (nzchar(org)) org,
+              scale_factor = if (is.finite(real) && is.finite(simulated) && simulated > 0) signif(real / simulated, 3),
+              source = sprintf("Biodes published-practice archive (SRA runs, %s %s; inst/suite/real_depth.tsv)", org, tech))
+  if (!nrow(r)) out$note <- sprintf("no %s depth for '%s' in the archive", tech, org)
+  else if (!is.null(out$scale_factor) && out$scale_factor > 1)
+    out$note <- sprintf("scaled for speed: real libraries are %sx larger", format(out$scale_factor))
+  if (!is.null(genome_bp)) {
+    out$simulated_genome_bp <- as.numeric(genome_bp)
+    out$simulated_reads_per_kb <- signif(simulated / (as.numeric(genome_bp) / 1000), 3)
+    out$note <- paste0(out$note %||% "", "; the synthetic genome is scaled too, compare simulated_reads_per_kb with real reads / genome size")
+  }
+  out[!vapply(out, is.null, logical(1))]
 }

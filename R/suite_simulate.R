@@ -500,6 +500,11 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
     }
     ctx <- list(spec = spec, params = params, meta = meta, frame = frame, p = p, outdir = outdir, seed = seed, uncovered = uncovered,
                 cond_term = cond_term, geno_term = geno_term, genetics = genetics)
+    # a treatment_effect goal stated on log2 (Biodes goal_effect.scale) sizes the peak assays' differential effect
+    if (identical(gl$goal, "treatment_effect") && !is.null(gl$feature_size)) {
+      ctx$goal_log2 <- gl$feature_size
+      ctx$goal_log2_source <- .suite_spec_source(spec, "analysis.goal_effect.treatment_effect.size")
+    }
     truth$assays <- list()
     for (i in seq_len(nrow(assay_routes))) {
       r <- assay_routes[i, ]
@@ -533,7 +538,7 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
     per_unit <- if (!is.null(tr_var)) diff(range(trend$x))
     # goal_effect.size on log2 (Biodes goal_effect.scale for counts) sizes every goal feature; a trend size is per unit
     if (!is.null(gl$feature_size)) { fa$args$log2fc <- abs(gl$feature_size) * (per_unit %||% 1); fa$args$log2fc_sd <- 0
-      fa$source[c("log2fc", "log2fc_sd")] <- "spec analysis.goal_effect size (scale log2)" }
+      fa$source[c("log2fc", "log2fc_sd")] <- .suite_spec_source(spec, sprintf("analysis.goal_effect.%s.size", gl$goal)) }
     for (route in intersect(c("assay_eqtl", "assay_rnaseq", "assay_single_cell", "assay_small_rnaseq", "assay_microbiome"), names(truth$assays))) {
       ct <- truth$assays[[route]]$counts %||% if (!is.null(truth$counts) && is.null(truth$assays[[route]]$counts)) c(list(file = "counts.tsv"), truth$counts)
       if (is.null(ct$file) || !file.exists(file.path(outdir, ct$file))) next
@@ -548,6 +553,26 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
                          if (identical(trend$scale, "log")) sprintf("log%s unit of (%s + %s)", format(trend$log_base), trend$unit %||% "x", format(trend$log_offset)) else trend$unit %||% "unit")
                        else if (gl$goal == "interaction") "log2 difference of differences, last levels vs references" else "log2 largest change between time points",
         parameters = fa$args, parameter_source = as.list(fa$source))
+    }
+  }
+  # a treatment_effect goal: every feature assay whose condition is a goal factor takes it; the features it planted
+  # for that factor's levels (differential genes, peaks, regions, DMRs, m6A sites) are the goal's features
+  if (identical(gl$goal, "treatment_effect") && identical(gl$planted, "outcome") && length(truth$assays) && !length(uncovered)) {
+    gvars <- if (length(gl$vars)) gl$vars else setdiff(treat_vars, if (!is.null(genetics)) geno_term)
+    for (route in names(truth$assays)) {
+      id <- sub("^assay_", "", route)
+      if (!is.null(goal_features[[id]])) next
+      at <- truth$assays[[route]]
+      cterm <- at$condition_term %||% at$counts$condition_term %||% (if (!is.null(at$counts) || is.null(truth$counts)) NULL else truth$counts$condition_term) %||% cond_term
+      if (is.null(cterm) || is.na(cterm) || !cterm %in% gvars) next
+      ct <- .suite_assay_condition_truth(route, at, truth, outdir)
+      if (is.null(ct) || !nrow(ct$table)) next
+      dir.create(file.path(outdir, "truth"), showWarnings = FALSE)
+      f <- file.path("truth", paste0(id, "_goal.tsv"))
+      tab <- ct$table; tab$term <- cterm; tab$change <- tab$effect
+      utils::write.table(tab, file.path(outdir, f), sep = "\t", row.names = FALSE, quote = FALSE)
+      goal_features[[id]] <- list(file = f, kind = ct$kind, source = ct$source, n_features = length(unique(tab$feature_id)), term = cterm,
+                                  effect_scale = ct$effect_scale, planted_by = ct$planted_by)
     }
   }
   truth$goal_truth <- .suite_goal_extra(gl, truth, frame, p, list(

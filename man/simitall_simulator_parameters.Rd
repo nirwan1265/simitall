@@ -15,7 +15,8 @@ A data frame, one row per argument.
 }
 \description{
 Lists all arguments of a simitall simulator with the function's own default,
-the value the Biodes bridge uses (\code{inst/suite/simulator_parameters.tsv}) and
-the spec field that can set it. Use it to see what can be passed through
+the value the Biodes bridge uses (\code{inst/suite/simulator_parameters.tsv}), the
+spec field that can set it, what it changes (\code{note}), its unit, typical range,
+source (guideline or paper) and the question to ask (\code{ask}). Use it to see what can be passed through
 \code{params} in \code{\link[=simitall_from_biodes]{simitall_from_biodes()}}.
 }
