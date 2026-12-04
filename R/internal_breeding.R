@@ -11,7 +11,9 @@ main_11_simulate_breeding <- function(args = commandArgs(trailingOnly = TRUE)) {
       "  --founders <csv>                founder IDs/indices for NAM/MAGIC\n",
       "  --n_founders <int>              founders sampled when omitted (default 4)\n",
       "  --n_offspring <int>             final population size (default 100)\n",
-      "  --scheme <F2|MAGIC|NAM|RIL|NIL|DH>\n",
+      "  --scheme <F2|MAGIC|NAM|RIL|NIL|DH|RANDOM>\n",
+      "                                  RANDOM: outbred founders (two founder haplotypes each, so give an even\n",
+      "                                  number of --founders) mated at random for --self_generations generations\n",
       "  --sequence <tokens>             e.g. F1,SELF:3,SIB:2,BC:P1:2,DH\n",
       "  --self_generations <int>        RIL/NIL/MAGIC selfing cycles (default 6)\n",
       "  --backcross_generations <int>   NIL backcross cycles (default 3)\n",
@@ -197,7 +199,7 @@ main_11_simulate_breeding <- function(args = commandArgs(trailingOnly = TRUE)) {
     sample(seq_along(founder_ids_all), count, replace = FALSE)
   }
 
-  multi_parent_scheme <- !is.na(scheme) && scheme %in% c("NAM", "MAGIC")
+  multi_parent_scheme <- !is.na(scheme) && scheme %in% c("NAM", "MAGIC", "RANDOM")
   founder_idx <- if (multi_parent_scheme || !is.na(founders_arg)) {
     resolve_ids(founders_arg, n_founders)
   } else {
@@ -712,6 +714,29 @@ main_11_simulate_breeding <- function(args = commandArgs(trailingOnly = TRUE)) {
     # populations. Keeping this explicit lets a request for inbred NAM-derived
     # parents retain the requested number of selfing generations.
     sequence_tokens <- rep("SELF", self_generations)
+  } else if (!is.na(scheme) && scheme == "RANDOM") {
+    # Outbred founders: founder k carries founder haplotypes 2k-1 and 2k, so all 2N founder haplotypes are distinct
+    # at the start. Each generation, every child has two different parents drawn at random (no selfing); the
+    # population keeps N individuals until the last generation, which has n_offspring.
+    if (length(founder_idx) < 4L || length(founder_idx) %% 2L) {
+      stop("RANDOM needs an even number of founder haplotypes, two per founder, at least 4")
+    }
+    founder_pair <- function(i, j) {
+      a <- founder_individual(i); b <- founder_individual(j)
+      list(h1 = a$h1, h2 = b$h1, a1 = a$a1, a2 = b$a1, generation = "P", scheme = "founder", family = "")
+    }
+    current_population <- lapply(seq(1L, length(founder_idx), by = 2L), function(k) founder_pair(founder_idx[k], founder_idx[k + 1L]))
+    n_parents <- length(current_population)
+    random_generations <- max(1L, self_generations)
+    for (g in seq_len(random_generations)) {
+      n_next <- if (g == random_generations) n_offspring else n_parents
+      parents <- current_population
+      current_population <- lapply(seq_len(n_next), function(i) {
+        pick <- sample.int(length(parents), 2L, replace = FALSE)
+        make_child(parents[[pick[1L]]], parents[[pick[2L]]], paste0("RM", g), "RANDOM")
+      })
+    }
+    sequence_tokens <- character()
   } else if (!is.na(scheme) && scheme == "F2") {
     sequence_tokens <- c("F1", "SELF")
   } else if (!is.na(scheme) && scheme == "RIL") {
@@ -1008,7 +1033,7 @@ main_11_simulate_breeding <- function(args = commandArgs(trailingOnly = TRUE)) {
 
   if (!is.na(vcf_out)) {
     dir.create(dirname(vcf_out), recursive = TRUE, showWarnings = FALSE)
-    relevant_founders <- if (!is.na(scheme) && scheme %in% c("NAM", "MAGIC")) {
+    relevant_founders <- if (!is.na(scheme) && scheme %in% c("NAM", "MAGIC", "RANDOM")) {
       founder_idx
     } else parent_idx
     variants <- list()

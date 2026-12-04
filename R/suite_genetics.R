@@ -106,13 +106,14 @@
   n_founders <- .suite_count(a$n_founders) %||% as.integer(row$n_founders)
   if (row$scheme %in% c("F2", "RIL", "DH", "NIL")) n_founders <- 2L
   if (row$scheme == "MAGIC" && !n_founders %in% c(4L, 8L, 16L)) stop("MAGIC needs 4, 8 or 16 founders.", call. = FALSE)
+  if (row$scheme == "RANDOM" && n_founders < 2L) stop("Random mating needs at least 2 founders.", call. = FALSE)
   self_g <- .suite_count(a$self_generations, filial = TRUE) %||% as.integer(row$self_generations)
   bc_g <- .suite_count(a$backcross_generations) %||% as.integer(row$backcross_generations)
   tmp <- tempfile("simitall_cross_"); dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   panel <- file.path(tmp, "founders.fa")
   suppressMessages(utils::capture.output(generate_random_haplotype_panel(
-    out_fa = panel, n_haplotypes = max(2L, n_founders), length = as.integer(a$chromosome_length_bp),
+    out_fa = panel, n_haplotypes = if (row$scheme == "RANDOM") 2L * n_founders else max(2L, n_founders), length = as.integer(a$chromosome_length_bp),
     n_chromosomes = as.integer(a$n_chromosomes), snp_rate = a$snp_rate, indel_rate = 0, seed = seed + 102L)))
   map <- file.path(tmp, "map.tsv")
   utils::write.table(data.frame(chromosome = rep(paste0("chr", seq_len(a$n_chromosomes)), each = 2),
@@ -120,11 +121,11 @@
                                 cM = rep(c(0, a$cM_per_chromosome), a$n_chromosomes)),
                      map, sep = "\t", row.names = FALSE, quote = FALSE)
   prefix <- file.path(tmp, "cross")
-  founder_ids <- paste0("hap", seq_len(n_founders))
+  founder_ids <- paste0("hap", seq_len(if (row$scheme == "RANDOM") 2L * n_founders else n_founders))   # RANDOM: two haplotypes per founder
   bargs <- list(haplotype_fa = panel, out_prefix = prefix, scheme = row$scheme, n_offspring = length(lines),
                 self_generations = self_g, backcross_generations = bc_g, ril_mating = row$ril_mating,
                 recomb_map_in = map, vcf_out = paste0(prefix, ".vcf"), seed = seed + 103L)
-  if (row$scheme %in% c("NAM", "MAGIC")) bargs$founders <- paste(founder_ids, collapse = ",") else bargs$parents <- "hap1,hap2"
+  if (row$scheme %in% c("NAM", "MAGIC", "RANDOM")) bargs$founders <- paste(founder_ids, collapse = ",") else bargs$parents <- "hap1,hap2"
   suppressMessages(utils::capture.output(do.call(simulate_breeding, bargs)))
   gt <- .simitall_read_genotypes(paste0(prefix, ".vcf"))
   dos <- gt$genotype
@@ -150,7 +151,7 @@
        info = list(source = "cross", scheme = row$scheme, mating = row$mating, n_founders = n_founders,
                    self_generations = self_g, backcross_generations = bc_g,
                    expected = tryCatch(breeding_expectations(row$scheme, if (row$scheme == "NIL") bc_g else 0L,
-                                                             if (row$scheme %in% c("RIL", "NIL", "MAGIC", "NAM")) self_g else 0L,
+                                                             if (row$scheme %in% c("RIL", "NIL", "MAGIC", "NAM", "RANDOM")) self_g else 0L,
                                                              n_founders, row$ril_mating), error = function(e) NULL)))
 }
 

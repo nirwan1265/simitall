@@ -8,4 +8,5 @@ selfing	RIL	2	6	0	SSD	selfing after the F1, as RILs
 sib_mating	RIL	2	6	0	SIB	inbreeding by sib mating
 biparental	F2	2	0	0	SSD	F2 from two parents
 f2	F2	2	0	0	SSD	F2 from two parents
+random_mating	RANDOM	20	1	0	SSD	outbred founders mated at random (no selfing) for the given generations; n_founders default is a Simitall convention
 default_mapping	F2	2	0	0	SSD	used for qtl_mapping / bsa_seq / pool_seq when population.mating is not given

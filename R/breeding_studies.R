@@ -6,14 +6,23 @@
 
 #' Expected genome composition for a breeding scheme
 #'
-#' @param scheme `"F2"`, `"RIL"`, `"NIL"`, `"DH"`, or `"MAGIC"`.
+#' @param scheme `"F2"`, `"RIL"`, `"NIL"`, `"DH"`, `"MAGIC"` or `"RANDOM"`
+#'   (random mating of `n_founders` outbred founders, no selfing).
 #' @param backcrosses Backcross generations to parent 1 (NIL).
 #' @param self_generations Selfing generations after the F1 (or after the
 #'   last backcross for NIL, after the funnel for MAGIC).
-#' @param n_founders Founders for MAGIC.
+#'   For RANDOM: generations of random mating (1 = offspring of the founders).
+#' @param n_founders Founders for MAGIC; for RANDOM the founder individuals
+#'   (each carrying two distinct founder haplotypes), which is also the size of
+#'   every generation before the last.
 #' @param ril_mating `"SSD"` (selfing) or `"SIB"`; theory is given for SSD only.
 #' @return List with expected `parent1_genome` and `heterozygosity`
 #'   (`NA` where no simple closed form applies).
+#'   For RANDOM, heterozygosity is the chance that an individual's two
+#'   haplotypes descend from different founder haplotypes, from the exact
+#'   recursion for a population of N with two distinct parents per child:
+#'   coancestry of two individuals theta' = (1/N)(1 + F)/2 + (1 - 1/N) theta,
+#'   inbreeding of their child F' = theta, starting from F = theta = 0.
 #' @export
 breeding_expectations <- function(scheme, backcrosses = 0L, self_generations = 0L, n_founders = 2L, ril_mating = "SSD") {
   scheme <- toupper(scheme)
@@ -23,6 +32,11 @@ breeding_expectations <- function(scheme, backcrosses = 0L, self_generations = 0
     NIL = list(parent1_genome = 1 - 0.5^(backcrosses + 1), heterozygosity = 0.5^(backcrosses + self_generations)),
     DH = list(parent1_genome = 0.5, heterozygosity = 0),
     MAGIC = list(parent1_genome = 1 / n_founders, heterozygosity = 0.5^self_generations),
+    RANDOM = {
+      N <- as.numeric(n_founders); f <- 0; theta <- 0
+      for (g in seq_len(max(1L, self_generations))) { f_new <- theta; theta <- (1 / N) * (1 + f) / 2 + (1 - 1 / N) * theta; f <- f_new }
+      list(parent1_genome = NA_real_, heterozygosity = 1 - f)
+    },
     list(parent1_genome = NA_real_, heterozygosity = NA_real_))
 }
 
@@ -69,6 +83,8 @@ summarize_breeding_population <- function(ancestry, scheme, parent1 = "hap1", ba
                                           n_founders = 2L, ril_mating = "SSD") {
   ancestry <- .simitall_read_ancestry(ancestry)
   founders <- sort(unique(ancestry$founder))
+  # random mating has no parent 1, and drift can lose any founder haplotype
+  if (identical(toupper(scheme), "RANDOM") && !parent1 %in% founders) parent1 <- founders[1L]
   if (!parent1 %in% founders) stop("parent1 '", parent1, "' is not among the founders in the ancestry table")
   founders <- c(parent1, setdiff(founders, parent1))
   lines <- .simitall_line_composition(ancestry, founders)
@@ -81,7 +97,9 @@ summarize_breeding_population <- function(ancestry, scheme, parent1 = "hap1", ba
     c(se = se, z = z, ok = abs(z) <= 3.5)
   }
   p1 <- check(lines[[parent1]], expected$parent1_genome)
-  het <- check(lines$heterozygosity, expected$heterozygosity)
+  # under random mating one population drifts as a whole around the expected heterozygosity, so the spread of its
+  # own lines is not the right yardstick: the theory is checked over replicate populations (tests), not here
+  het <- check(lines$heterozygosity, if (identical(toupper(scheme), "RANDOM")) NA_real_ else expected$heterozygosity)
   agree <- c(p1[["ok"]], het[["ok"]]); agree <- agree[!is.na(agree)]
   metrics <- data.frame(
     analysis = "breeding population vs Mendelian theory", scheme = toupper(scheme), lines = nrow(lines),

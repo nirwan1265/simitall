@@ -13,20 +13,29 @@ breeding_expectations(
 )
 }
 \arguments{
-\item{scheme}{\code{"F2"}, \code{"RIL"}, \code{"NIL"}, \code{"DH"}, or \code{"MAGIC"}.}
+\item{scheme}{\code{"F2"}, \code{"RIL"}, \code{"NIL"}, \code{"DH"}, \code{"MAGIC"} or \code{"RANDOM"}
+(random mating of \code{n_founders} outbred founders, no selfing).}
 
 \item{backcrosses}{Backcross generations to parent 1 (NIL).}
 
 \item{self_generations}{Selfing generations after the F1 (or after the
-last backcross for NIL, after the funnel for MAGIC).}
+last backcross for NIL, after the funnel for MAGIC).
+For RANDOM: generations of random mating (1 = offspring of the founders).}
 
-\item{n_founders}{Founders for MAGIC.}
+\item{n_founders}{Founders for MAGIC; for RANDOM the founder individuals
+(each carrying two distinct founder haplotypes), which is also the size of
+every generation before the last.}
 
 \item{ril_mating}{\code{"SSD"} (selfing) or \code{"SIB"}; theory is given for SSD only.}
 }
 \value{
 List with expected \code{parent1_genome} and \code{heterozygosity}
 (\code{NA} where no simple closed form applies).
+For RANDOM, heterozygosity is the chance that an individual's two
+haplotypes descend from different founder haplotypes, from the exact
+recursion for a population of N with two distinct parents per child:
+coancestry of two individuals theta' = (1/N)(1 + F)/2 + (1 - 1/N) theta,
+inbreeding of their child F' = theta, starting from F = theta = 0.
 }
 \description{
 Expected genome composition for a breeding scheme
