@@ -83,6 +83,8 @@ These key names are a contract with Bioana and BioCore; they are not renamed wit
 
 ## What it can simulate
 
+The full list, with every route, simulator and standalone function, is in [docs/SIMULATIONS.md](docs/SIMULATIONS.md).
+
 **Outcomes:** continuous, binary (yes/no), count, ordinal (scores), nominal (classes), and time-to-event with
 censoring, competing events and frailty. Repeated measures with correlated time points (AR(1)), covariates
 (regression, ANCOVA), secondary traits and multiple raters.
@@ -138,6 +140,7 @@ Change what is planted with arguments (`effect`, `residual_sd`, `interaction_eff
 
 ## More
 
+- [Everything Simitall can simulate](docs/SIMULATIONS.md)
 - [Detailed README](docs/README_DETAILED.md): install profiles, every simulator, the R API, validation, benchmarks
 - [How Simitall reads a Biodes design](docs/BIODES_BRIDGE.md) | [Coverage over published study designs](docs/SIMULATION_COVERAGE.md) | [Validation](docs/VALIDATION.md)
 
