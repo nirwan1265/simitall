@@ -62,6 +62,7 @@ simitall_power_sweep <- function(x, reps = NULL, n_sim = NULL, alpha = NULL, eff
   root <- tempfile("simitall_power_")
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   rows <- list()
+  power_basis <- NULL
   for (r in reps) {
     s <- spec
     s$design$reps <- r
@@ -140,6 +141,7 @@ simitall_power_sweep <- function(x, reps = NULL, n_sim = NULL, alpha = NULL, eff
       }
     }
     truth <- tryCatch(jsonlite::read_json(file.path(sim, "sim_truth.json")), error = function(e) list())
+    power_basis <- power_basis %||% truth$power_basis
     # the primary goal's model terms (sim_truth.json goal_truth.model_terms): the replicate choice is made for these
     goal_sets <- lapply(unlist(truth$goal_truth$model_terms), function(z) sort(all.vars(str2lang(z))))
     # Bioana's own goal test, when it ran on the outcome, stands for the goal; the ANOVA rows are then context
@@ -193,7 +195,9 @@ simitall_power_sweep <- function(x, reps = NULL, n_sim = NULL, alpha = NULL, eff
                          note = "Terms with simulated_effect = false show the false-positive rate, not power."),
                     file.path(dir, "power_sweep.json"))
   if (requireNamespace("ggplot2", quietly = TRUE)) tryCatch(suppressMessages(biopaint_biodes(dir, which = "power", show = show)), error = function(e) NULL)
-  structure(out, class = c("simitall_power_sweep", "data.frame"), target = target, enough = enough, alpha = alpha, n_sim = n_sim, dir = dir)
+  if (!is.null(power_basis) && !isTRUE(power_basis$supportable)) message("simitall: power: ", power_basis$statement)
+  structure(out, class = c("simitall_power_sweep", "data.frame"), target = target, enough = enough, alpha = alpha, n_sim = n_sim, dir = dir,
+            power_basis = power_basis)
 }
 
 #' @export
@@ -209,6 +213,9 @@ print.simitall_power_sweep <- function(x, ...) {
                 if (is.na(labels$simulated_effect[i])) "  (blocking/nuisance term)" else if (!labels$simulated_effect[i]) "  (no simulated effect: false-positive rate)" else ""))
   }
   print(format(wide, digits = 2), row.names = FALSE)
+  pb <- attr(x, "power_basis")
+  if (!is.null(pb)) cat(sprintf("  What this power means: %s%s\n", pb$statement,
+                                if (isFALSE(pb$supportable)) " [not supportable as a power claim]" else ""))
   en <- attr(x, "enough")
   for (t in names(en)) {
     cat(sprintf("  %s: %s\n", t, if (is.na(en[[t]])) sprintf("power %s not reached in this range", attr(x, "target")) else
@@ -264,5 +271,7 @@ simitall_power_check <- function(x, n_sim = 50, alpha = 0.05, seed = 1, allow_fa
               planned$method %||% "-", planned$effect_size_name %||% "-", format(planned$effect_size %||% "-"),
               format(planned$n_total %||% planned$n_per_group %||% "-"), format(planned$power %||% "-"),
               n_sim, 100 * achieved, 100 * res$mc_se))
+  res$power_basis <- attr(y, "power_basis")
+  if (!is.null(res$power_basis)) cat(sprintf("What this power means: %s\n", res$power_basis$statement))
   invisible(res)
 }

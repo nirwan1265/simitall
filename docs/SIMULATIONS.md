@@ -28,6 +28,9 @@ A design gets one outcome route, an optional genetics layer, and any number of a
 
 Also on any outcome: correlated secondary traits, several raters (agreement truth), covariates (ANCOVA, regression).
 
+With no residual SD known (most papers state none), a continuous outcome is simulated standardized (SD 1, mean 0,
+effects in SDs), and `power_basis` in `sim_truth.json` says whether a power number from the run is supportable.
+
 ### Genetics (when the design has a genotype factor)
 
 | Route | What is simulated |
@@ -35,6 +38,10 @@ Also on any outcome: correlated secondary traits, several raters (agreement trut
 | `genetics_panel` | diversity panel (GWAS, GBS, WGS, capture): subpopulations with chosen F_ST, markers in `genotypes.vcf` |
 | `genetics_cross` / `genetics_mapping` | lines from a cross with `simulate_breeding()`: RIL, DH, NAM, MAGIC, backcross/NIL, F2, selfing, sib mating, biparental, random mating; founder ancestry kept as truth |
 | `genetics_study_type` | breeding study with no assay or cross given: diversity panel |
+
+Chromosome number and genetic map length (cM) follow the spec's organism ([`inst/suite/organisms.tsv`](../inst/suite/organisms.tsv),
+with sources: tef 20 groups / 1,489 cM, sorghum 10 / 1,430 cM, maize 10 / 1,470 cM, ...); physical length stays scaled
+for speed. A mapping population or panel crossed as a fixed factor with a treatment is flagged in `design_fit`.
 
 Phenotype models on top of the genotypes: additive, additive + dominance, epistatic, genotype × environment, or all
 of them, at a chosen heritability. Truth: `genetic_truth/qtn_truth.tsv`, `genetic_values.tsv`,

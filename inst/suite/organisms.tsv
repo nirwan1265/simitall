@@ -1,0 +1,30 @@
+organism	aliases	n_chromosomes	map_length_cM	genome_mb	source
+Eragrostis tef	tef|teff	20	1489	720	allotetraploid 2n = 4x = 40, 20 linkage groups; map 1,489 cM, genome 720 Mb: Zhang et al. 2001 Theor Appl Genet, doi:10.1007/s001220000486 (E. tef x E. pilosa RILs; Yu et al. 2006 found 2,081.5 cM over 21 groups)
+Sorghum bicolor	sorghum	10	1430	740	10 linkage groups spanning 1,430.3 cM (Ji2731 x E-Tian PAV map, Theor Appl Genet 2015 128:623, doi:10.1007/s00122-015-2458-4); genome ~740 Mb
+Zea mays	maize|corn	10	1470	2132	NAM consensus map ~1,470 cM over 10 chromosomes: McMullen et al. 2009 Science 325:737; B73 2,132 Mb
+Arabidopsis thaliana	arabidopsis|thale cress	5	453		sex-averaged map: 575 cM male and 332 cM female meiosis (Giraut et al. 2011 PLoS Genet 7:e1002354); Col x Ler RIL map 422.5 cM (Singer et al. 2006 PLoS Genet 2:e144)
+Oryza sativa	rice	12	1522		Nipponbare x Kasalath F2 map, 1,521.6 cM (Kosambi): Harushima et al. 1998 Genetics 148:479
+Hordeum vulgare	barley	7	1137		SNP consensus map 1,137.3 cM: Munoz-Amatriain et al. 2011 Plant Genome 4:238 (1,099 cM, Close et al. 2009 BMC Genomics 10:582)
+Triticum aestivum	wheat|bread wheat	21	2907		90K SNP consensus map, 21 linkage groups, 2,906.86 cM: Wen et al. 2017 Front Plant Sci 8:1389 (4,559 cM in Qu et al. 2021)
+Glycine max	soybean	20			20 chromosomes; map length not sourced here (100 cM per chromosome used)
+Solanum lycopersicum	tomato	12			12 chromosomes; map length not sourced here
+Solanum tuberosum	potato	12			12 chromosomes (tetraploid cultivars 2n = 4x = 48); map length not sourced here
+Brachypodium distachyon	brachypodium	5			5 chromosomes; map length not sourced here
+Setaria viridis	setaria|green foxtail	9			9 chromosomes; map length not sourced here
+Setaria italica	foxtail millet	9			9 chromosomes; map length not sourced here
+Medicago truncatula	medicago|barrel medic	8			8 chromosomes; map length not sourced here
+Gossypium hirsutum	cotton|upland cotton	26			allotetraploid, 26 chromosomes per gamete; map length not sourced here
+Vitis vinifera	grapevine|grape	19			19 chromosomes; map length not sourced here
+Populus trichocarpa	poplar|black cottonwood	19			19 chromosomes; map length not sourced here
+Malus domestica	apple	17			17 chromosomes; map length not sourced here
+Brassica napus	rapeseed|canola|oilseed rape	19			allotetraploid, 19 chromosomes per gamete; map length not sourced here
+Pisum sativum	pea	7			7 chromosomes; map length not sourced here
+Phaseolus vulgaris	common bean|bean	11			11 chromosomes; map length not sourced here
+Cucumis sativus	cucumber	7			7 chromosomes; map length not sourced here
+Nicotiana benthamiana	benthamiana	19			allotetraploid, 19 chromosomes per gamete; map length not sourced here
+Mus musculus	mouse	20			19 autosomes + X; map length not sourced here
+Homo sapiens	human	23			22 autosomes + X; map length not sourced here
+Drosophila melanogaster	fruit fly|drosophila	4			4 chromosomes; map length not sourced here
+Caenorhabditis elegans	c. elegans|worm|nematode	6			6 chromosomes; map length not sourced here
+Saccharomyces cerevisiae	yeast|budding yeast	16			16 chromosomes; map length not sourced here
+Danio rerio	zebrafish	25			25 chromosomes; map length not sourced here

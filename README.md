@@ -71,7 +71,9 @@ Into the design folder (or `outdir`):
 | `adjustment_effects` | planted effects of adjustment covariates (ANCOVA, sex, baseline) |
 | `intercept`, `residual_sd`, `random_sd`, `block_effects` | the error structure: residual SD, random-effect SDs (e.g. whole plots in a split plot), realised block effects |
 | `outcome_model` | the generating model for non-normal outcomes; for survival, per-group `event_free_survival_at`, `event_free_rmst`, `cif_event_at`, `median`, conditional and `marginal` versions, and `measure_notes` |
-| `outcome_scale` | unit, baseline, residual SD and CV of the outcome (standardised when the spec gives none) |
+| `outcome_scale` | unit, baseline, residual SD and CV of the outcome; with no residual SD known the outcome is standardised (SD 1, mean 0, effects in SDs) |
+| `power_basis` | what a power number from this run can claim: `supportable`, `supportable_in_units`, where the effect came from, and a plain statement (e.g. "neither the residual SD nor the effect was stated ... not supportable") |
+| `design_fit` | misfits between the design and the genetics route, e.g. a RIL population given a fixed line x treatment interaction (simulated as given; for Biodes to change) |
 | `regression_truth` | planted slopes for continuous predictors |
 | `within_subject` | correlation structure for repeated measures (e.g. AR(1) and its rho) |
 | `secondary_traits`, `agreement` | correlated secondary traits and planted rater agreement |

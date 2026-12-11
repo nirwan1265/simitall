@@ -85,7 +85,8 @@
   gdir <- file.path(outdir, "genetic_truth")
   dir.create(gdir, showWarnings = FALSE, recursive = TRUE)
   if (route$simulator == "suite_genotype_panel") {
-    a <- .suite_args("suite_genotype_panel", spec, params)$args
+    ga <- .suite_organism_genome(.suite_args("suite_genotype_panel", spec, params), spec)
+    a <- ga$args
     inb <- .suite_is_inbred(spec, .suite_args("suite_genetics", spec, params)$args$inbred %||% "auto")
     if (inb$assumed) note(sprintf("lines treated as inbred: system '%s' is not listed in genetics.json", paste(spec$system %||% "?", collapse = ",")))
     set.seed(seed + 101L)
@@ -93,10 +94,11 @@
     sp <- file.path(gdir, "population_structure.tsv")
     utils::write.table(g$structure, sp, sep = "\t", row.names = FALSE, quote = FALSE)
     return(list(dosage = g$dosage, variants = g$variants, files = c(population_structure = sp),
-                info = list(source = "diversity_panel", inbred = inb$value, n_subpops = a$n_subpops, fst = a$fst)))
+                info = list(source = "diversity_panel", inbred = inb$value, n_subpops = a$n_subpops, fst = a$fst, genome = ga$genome)))
   }
   # cross: founders -> simulate_breeding()
-  a <- .suite_args("suite_genotype_cross", spec, params)$args
+  ga <- .suite_organism_genome(.suite_args("suite_genotype_cross", spec, params), spec)
+  a <- ga$args
   schemes <- .suite_tsv("mating_schemes")
   mating <- .suite_norm(spec$population$mating %||% character())
   row <- schemes[schemes$mating %in% mating, , drop = FALSE]
@@ -148,7 +150,7 @@
   mp <- file.path(gdir, "cross_lines.tsv")
   utils::write.table(meta, mp, sep = "\t", row.names = FALSE, quote = FALSE)
   list(dosage = dos, variants = variants, files = c(founder_ancestry = ap, cross_lines = mp),
-       info = list(source = "cross", scheme = row$scheme, mating = row$mating, n_founders = n_founders,
+       info = list(source = "cross", scheme = row$scheme, mating = row$mating, n_founders = n_founders, genome = ga$genome,
                    self_generations = self_g, backcross_generations = bc_g,
                    expected = tryCatch(breeding_expectations(row$scheme, if (row$scheme == "NIL") bc_g else 0L,
                                                              if (row$scheme %in% c("RIL", "NIL", "MAGIC", "NAM", "RANDOM")) self_g else 0L,
@@ -244,4 +246,35 @@
                    n_add_qtn = length(add_i), n_dom_qtn = length(dom_i), degree_of_dom = dd,
                    n_epi_pairs = nrow(epi_pairs), gxe_share = gxe_share, effect_distribution = dist,
                    scale = "additive coding -1/0/1; heterozygote adds degree_of_dom x |a| for dominance QTN"))
+}
+
+# Chromosome number and genetic map length from the spec's organism (inst/suite/organisms.tsv). The map in cM is what
+# linkage mapping depends on; physical length stays scaled for speed. Values set in params are kept.
+.suite_organism_genome <- function(ga, spec) {
+  tab <- .suite_tsv("organisms")
+  org <- tolower(trimws(paste(unlist(spec$organism), collapse = " ")))
+  hit <- if (nzchar(org)) which(vapply(seq_len(nrow(tab)), function(i) {
+    names <- c(tolower(tab$organism[i]), strsplit(tolower(tab$aliases[i]), "|", fixed = TRUE)[[1]])
+    any(vapply(names, function(n) nzchar(n) && grepl(paste0("(^|[^a-z])\\Q", n, "\\E($|[^a-z])"), org, perl = TRUE), logical(1)))
+  }, logical(1))) else integer()
+  if (!length(hit)) {
+    ga$genome <- list(organism = if (nzchar(org)) org, matched = FALSE,
+                      note = if (nzchar(org)) sprintf("organism '%s' is not in organisms.tsv: default %s chromosomes", org, format(ga$args$n_chromosomes)) else sprintf("no organism in the spec: default %s chromosomes", format(ga$args$n_chromosomes)))
+    return(ga)
+  }
+  r <- tab[hit[1], ]
+  src <- sprintf("from study_spec field organism (%s: %s)", r$organism, r$source)
+  kept <- function(k) identical(unname(ga$source[k]), "from params")
+  if (!kept("n_chromosomes")) { ga$args$n_chromosomes <- as.integer(r$n_chromosomes); ga$source[["n_chromosomes"]] <- src }
+  map_cM <- suppressWarnings(as.numeric(r$map_length_cM))
+  if ("cM_per_chromosome" %in% names(ga$args) && !kept("cM_per_chromosome") && is.finite(map_cM)) {
+    ga$args$cM_per_chromosome <- round(map_cM / as.integer(ga$args$n_chromosomes), 2); ga$source[["cM_per_chromosome"]] <- src
+  }
+  ga$genome <- list(organism = r$organism, matched = TRUE, n_chromosomes = as.integer(ga$args$n_chromosomes),
+                    map_length_cM = if ("cM_per_chromosome" %in% names(ga$args)) as.numeric(ga$args$cM_per_chromosome) * as.integer(ga$args$n_chromosomes),
+                    map_length_sourced = is.finite(map_cM), real_genome_mb = suppressWarnings(as.numeric(r$genome_mb)),
+                    simulated_bp_per_chromosome = as.numeric(ga$args$chromosome_length_bp), source = r$source,
+                    note = "chromosome number and cM map follow the organism; physical length is scaled for speed")
+  ga$genome <- ga$genome[!vapply(ga$genome, function(x) is.null(x) || (length(x) == 1 && is.na(x)), logical(1))]
+  ga
 }

@@ -85,10 +85,14 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
   sd_spec <- spec$power$residual_sd %||% if (!is.null(spec$power$cv) && !is.null(po$baseline_mean)) as.numeric(spec$power$cv) / 100 * as.numeric(po$baseline_mean)
   if (is.null(spec$power$residual_sd) && !is.null(sd_spec)) note(sprintf("residual SD = %s (power.cv %s%% x baseline mean %s)", format(sd_spec), format(spec$power$cv), format(po$baseline_mean)))
   sd_asked <- grepl("^not stated", spec$assumptions[["power.residual_sd"]] %||% "")
-  # an outcome with a unit (or an SD Biodes asked for) but no spread: SD 10 / mean 100 would be read as that unit,
-  # so the outcome is simulated on a standardized scale (residual SD 1, mean 0, effects in SDs) and says so.
-  # Count outcomes draw counts around the mean and keep their defaults.
-  standardized <- is.null(residual_sd) && is.null(sd_spec) && (!is.null(po$unit) || sd_asked) && out_route$route != "outcome_count"
+  # No residual SD known (argument, power.residual_sd or power.cv x baseline mean): a default SD 10 / mean 100 would
+  # look like real units, so the outcome is simulated on a standardized scale (residual SD 1, mean 0, effects in SDs)
+  # and says so. This is the normal case: few papers state a residual SD. A continuous outcome always goes
+  # standardized then; binary, ordinal, nominal and survival outcomes do when they have a unit or Biodes asked for an
+  # SD (their own scales - prevalence, odds ratio, hazard ratio - do not depend on it). Counts keep their defaults.
+  sd_known <- !is.null(residual_sd) || !is.null(sd_spec)
+  standardized <- !sd_known && out_route$route != "outcome_count" &&
+    (out_route$route == "outcome_continuous" || !is.null(po$unit) || sd_asked)
   outcome_scale <- list(unit = po$unit %||% "none stated (arbitrary units)", standardized = standardized)
   # Biodes 0.6.8 a-priori power (power.method / effect_size_name / effect_size): with no stated difference, the
   # effect Simitall plants is the one Biodes sized n for, so a seed-repeat power check compares like with like
@@ -99,6 +103,7 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
     eff <- as.numeric(effect %||% (if (!is.null(apriori$in_sd)) apriori$in_sd) %||% d$effect_in_residual_sd$value)
     outcome_scale <- c(outcome_scale, list(residual_sd_known = FALSE, residual_sd = 1, intercept = 0,
       stated_effect = if (!is.null(stated)) sprintf("%s %s", format(stated), po$unit %||% ""),
+      baseline_mean_stated = po$baseline_mean,
       note = sprintf("the residual SD%s was not stated%s: the outcome is standardized (residual SD 1, mean 0) and every effect is in residual SDs; the treatment effect is %s SD. Power depends on the real SD.",
                      if (!is.null(po$unit)) paste0(" in ", po$unit) else "", if (sd_asked) " (Biodes asked for it)" else "", format(eff))))
     outcome_scale <- outcome_scale[!vapply(outcome_scale, is.null, logical(1))]
@@ -112,6 +117,8 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
     outcome_scale <- c(outcome_scale, list(residual_sd_known = !is.null(residual_sd) || !is.null(sd_spec), residual_sd = rsd, intercept = mu,
       residual_sd_source = if (!is.null(residual_sd)) "argument" else if (!is.null(spec$power$residual_sd)) "power.residual_sd" else if (!is.null(sd_spec)) "power.cv x primary_outcome.baseline_mean" else "default"))
   }
+  power_basis <- .suite_power_basis(out_route$route, standardized, sd_known, effect, spec, apriori, eff, rsd, po)
+  if (!isTRUE(power_basis$supportable)) note(paste("power:", power_basis$statement))
   att <- as.numeric(pick(NULL, spec$power$attrition, d$attrition, "attrition"))
   n_sub <- as.integer(spec$subsamples_per_unit %||% 1L)
   if (is.na(n_sub) || n_sub < 1L) n_sub <- 1L
@@ -158,6 +165,7 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
   geno_term <- .suite_genotype_term(spec, p)
   cond_term <- .suite_condition_term(p, geno_term)
   genetics <- NULL
+  design_fit <- list()
   if (nrow(gen_route) && is.na(geno_term)) {
     # e.g. BSA pools, populations, evolve-and-resequence: no lines to give genotypes to.
     # Simulate the rest and list genetics (and eQTL, which needs it) as not simulated.
@@ -187,6 +195,8 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
     if (!is.null(spec$power$minimum_detectable_difference)) {
       note("genotype effects come from the phenotype model and heritability, not from power.minimum_detectable_difference")
     }
+    design_fit <- .suite_design_fit(gen_route[1, ], geno_term, lines, p, spec, frame)
+    for (x in design_fit) { note(paste("design fit:", x$note)); message("simitall: design fit: ", x$note) }
     if (is.null(params$suite_genetics$heritability)) note(sprintf("heritability = %s (default: simulator_parameters.tsv)", gv$info$heritability))
     if (is.null(params$suite_genetics$phenotype_model)) note(sprintf("phenotype model = %s (default: simulator_parameters.tsv)", gv$info$phenotype_model))
   }
@@ -458,7 +468,7 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
     handoff_version = spec$handoff_version, design = spec$design$chosen, model = h$model,
     outcome = spec$primary_outcome$name %||% "primary_outcome", seed = seed,
     outcome_type = fam$type, outcome_model = fam$model,
-    intercept = mu, residual_sd = rsd, effect = eff, outcome_scale = outcome_scale,
+    intercept = mu, residual_sd = rsd, effect = eff, outcome_scale = outcome_scale, power_basis = power_basis,
     level_effect_pattern = d$level_effect_pattern$value,
     treatment_effects = treatment_effects, numeric_effects = numeric_effects,
     interaction_effects = interaction_effects,
@@ -482,6 +492,7 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
     columns = as.list(p$col), outcome_simulated = has_outcome,
     routes = lapply(seq_len(nrow(routes)), function(i) as.list(routes[i, c("route", "layer", "simulator", "status", "field", "matched")]))
   )
+  if (!is.null(genetics) && length(design_fit)) truth$design_fit <- design_fit
   if (!is.null(genetics)) {
     truth$genetics <- c(list(genotype_term = geno_term, environment_term = if (length(env_levels)) cond_term,
                              n_lines = length(lines), n_markers = nrow(genetics$dosage),
@@ -664,4 +675,53 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
     suppressWarnings(as.numeric(sub("^[^0-9]*([0-9]+(\\.[0-9]+)?).*$", "\\1", lev)))
   if (anyNA(num) || length(unique(num)) < 2) return(NULL)
   stats::setNames(num, lev)
+}
+
+# What a power number from this run can claim. A claim "x% power to detect d" needs the effect d (stated by the
+# researcher, or the a-priori effect size Biodes sized n for) and, to say it in the outcome's units, the residual SD.
+# Few papers state an SD, so a missing SD is the normal case: then power holds in SD units only.
+.suite_power_basis <- function(route, standardized, sd_known, effect, spec, apriori, eff, rsd, po) {
+  unit <- po$unit %||% "outcome units"
+  eff_src <- if (!is.null(effect)) "argument" else if (!standardized && !is.null(spec$power$minimum_detectable_difference)) "power.minimum_detectable_difference"
+             else if (!is.null(apriori$in_sd)) "Biodes a-priori effect size (power.effect_size)" else "default (simulation_defaults.json)"
+  eff_stated <- !startsWith(eff_src, "default")
+  if (!route %in% c("outcome_continuous") && !standardized) {
+    return(list(supportable = NA, residual_sd_known = sd_known, effect_source = eff_src,
+                statement = "power for this outcome rests on its own effect scale (prevalence and odds ratio, hazard ratio, category probabilities, count mean); see outcome_model and the suite_outcome parameter sources"))
+  }
+  if (sd_known && eff_stated) {
+    return(list(supportable = TRUE, supportable_in_units = TRUE, residual_sd_known = TRUE, effect_source = eff_src,
+                statement = sprintf("power to detect %s %s with residual SD %s %s", format(signif(eff, 3)), unit, format(signif(rsd, 3)), unit)))
+  }
+  if (sd_known) {
+    return(list(supportable = FALSE, supportable_in_units = FALSE, residual_sd_known = TRUE, effect_source = eff_src,
+                statement = sprintf("the residual SD is known but the effect (%s %s) is a default, not one the researcher stated: power is for an assumed effect; ask which difference matters", format(signif(eff, 3)), unit)))
+  }
+  if (eff_stated) {
+    return(list(supportable = TRUE, supportable_in_units = FALSE, residual_sd_known = FALSE, effect_source = eff_src,
+                statement = sprintf("power to detect an effect of %s residual SD (standardized). It holds whatever the SD is, but saying it in %s needs the residual SD, which was not stated", format(signif(eff, 3)), unit)))
+  }
+  list(supportable = FALSE, supportable_in_units = FALSE, residual_sd_known = FALSE, effect_source = eff_src,
+       statement = sprintf("neither the residual SD nor the effect was stated: the outcome is standardized and the effect is a default %s SD, so a power number from this run is not supportable; ask for the effect that matters (and the SD to state it in %s)", format(signif(eff, 3)), unit))
+}
+
+# Does the design Biodes handed over suit the genetics route it matched? Simitall simulates the design as given and
+# flags misfits for Biodes: a mapping population or panel of many lines crossed as a FIXED factor with a treatment
+# estimates one interaction term per line and level; such studies test markers (QTL x environment, GWAS with a G x E
+# term) or treat lines as random.
+.suite_design_fit <- function(route, geno_term, lines, p, spec, frame) {
+  out <- list()
+  n <- length(lines)
+  fixed_int <- p$fixed_labels[grepl(":", p$fixed_labels) & vapply(strsplit(p$fixed_labels, ":", fixed = TRUE), function(z) geno_term %in% z, logical(1))]
+  if (length(fixed_int) && n >= 20) {
+    other <- setdiff(unlist(strsplit(fixed_int[1], ":", fixed = TRUE)), geno_term)
+    k <- prod(vapply(other, function(v) max(1L, length(unique(frame[[v]])) - 1L), integer(1)))
+    out[[length(out) + 1]] <- list(issue = "fixed_line_interaction", route = route$route, design = spec$design$chosen %||% NA_character_,
+      terms = fixed_int, n_lines = n,
+      note = sprintf("%d lines (%s) enter %s as a fixed factor crossed with %s (%s): a %s population is mapped by markers (QTL x environment, or lines as random), not by a fixed line-by-treatment interaction. Simulated as given; the design is Biodes' to change.",
+                     n, geno_term, paste(fixed_int, collapse = ", "), paste(other, collapse = ", "),
+                     if (is.finite(k) && k > 0) sprintf("%d interaction terms", (n - 1L) * k) else "one term per line and level",
+                     if (route$route %in% c("genetics_cross", "genetics_mapping")) paste(spec$population$mating %||% "mapping", collapse = "/") else "diversity panel"))
+  }
+  out
 }
