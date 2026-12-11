@@ -259,3 +259,41 @@ simitall_simulator_parameters <- function(simulator) {
              range = ifelse(is.na(i), NA, tab$range[i]), source = ifelse(is.na(i), NA, tab$source[i]),
              ask = ifelse(is.na(i), NA, tab$ask[i]), stringsAsFactors = FALSE)
 }
+
+#' Write the researcher's answers into a design's study_spec.json
+#'
+#' Stores answers to [simitall_questions()] at `simulation.parameters.<simulator>.<argument>`
+#' in `study_spec.json`, typed by the parameter table (numbers as numbers, `numeric_vector`
+#' as a list), so [simitall_from_biodes()] uses them and marks them "(answered)". An app can
+#' pass the values straight from its inputs (text is converted).
+#'
+#' @param biodes_dir A Biodes design folder.
+#' @param answers A named list keyed by `answer_field` from [simitall_questions()], e.g.
+#'   `list("simulation.parameters.simulate_crispr_screen.guides_per_gene" = 6)`, or a
+#'   data.frame with `answer_field` and `value`. Empty values (`NULL`, `NA`, `""`) are skipped.
+#' @return Invisibly, a data.frame of what was written (answer_field, value).
+#' @export
+simitall_answer <- function(biodes_dir, answers) {
+  if (is.data.frame(answers)) answers <- stats::setNames(as.list(answers$value), answers$answer_field)
+  tab <- .suite_tsv("simulator_parameters")
+  path <- file.path(biodes_dir, "study_spec.json")
+  spec <- jsonlite::read_json(path, simplifyVector = FALSE)
+  done <- list()
+  for (field in names(answers)) {
+    v <- unlist(answers[[field]])
+    if (!length(v) || all(is.na(v)) || all(!nzchar(trimws(as.character(v))))) next
+    parts <- strsplit(sub("^simulation\\.parameters\\.", "", field), ".", fixed = TRUE)[[1]]
+    if (length(parts) != 2) stop("answer field must be simulation.parameters.<simulator>.<argument>: ", field, call. = FALSE)
+    row <- tab[tab$simulator == parts[1] & tab$argument == parts[2], , drop = FALSE]
+    if (!nrow(row)) stop("no parameter ", parts[2], " for simulator ", parts[1], call. = FALSE)
+    if (is.character(v) && length(v) == 1 && row$type %in% c("numeric_vector")) v <- strsplit(v, "[,; ]+")[[1]]
+    val <- switch(row$type,
+                  integer = suppressWarnings(as.integer(v)), numeric = suppressWarnings(as.numeric(v)), logical = as.logical(v),
+                  numeric_vector = as.list(suppressWarnings(as.numeric(v))), as.character(v))
+    if (row$type != "character" && anyNA(unlist(val))) stop("answer for ", field, " is not a ", row$type, ": ", paste(v, collapse = ","), call. = FALSE)
+    spec$simulation$parameters[[parts[1]]][[parts[2]]] <- val
+    done[[length(done) + 1]] <- data.frame(answer_field = field, value = paste(unlist(val), collapse = ","), stringsAsFactors = FALSE)
+  }
+  writeLines(jsonlite::toJSON(spec, auto_unbox = TRUE, pretty = TRUE, null = "null", digits = NA), path)
+  invisible(if (length(done)) do.call(rbind, done) else data.frame(answer_field = character(), value = character()))
+}

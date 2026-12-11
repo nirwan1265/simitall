@@ -61,3 +61,19 @@ test_that("Biodes answers in simulation.parameters are used and drop out of the 
   expect_false("guides_per_gene" %in% oq)
   expect_gt(t$power_basis$unanswered_power_questions, 0)
 })
+
+test_that("simitall_answer writes typed answers that simitall_from_biodes uses", {
+  spec <- list(handoff_version = "0.6.0", organism = "Oryza sativa", factors = list(list(name = "salt", n_levels = 2)),
+               assays = list("crispr_screen"), design = list(reps = 3, chosen = "crd", randomization_seed = 3))
+  d <- biodes_folder(spec, "crispr_answer_fn")
+  q <- simitall_questions(d)
+  simitall_answer(d, list("simulation.parameters.simulate_crispr_screen.guides_per_gene" = "5",
+                          "simulation.parameters.simulate_crispr_screen.timepoints" = "0, 10, 20",
+                          "simulation.parameters.simulate_crispr_screen.cells_per_guide" = ""))
+  s <- jsonlite::read_json(file.path(d, "study_spec.json"))
+  expect_identical(s$simulation$parameters$simulate_crispr_screen$guides_per_gene, 5L)
+  expect_null(s$simulation$parameters$simulate_crispr_screen$cells_per_guide)
+  q2 <- simitall_questions(d)
+  expect_equal(nrow(q2), nrow(q) - 2)
+  expect_error(simitall_answer(d, list("simulation.parameters.simulate_crispr_screen.guides_per_gene" = "many")), "not a integer")
+})
