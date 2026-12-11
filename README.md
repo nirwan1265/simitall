@@ -107,8 +107,8 @@ chosen heritability. The panel and cross paths need no Python. The simuPOP path 
 environment with simuPOP; `reticulate` is optional (Suggests), so Simitall installs and runs without Python,
 including in webR.
 
-**Omics assays:** bulk RNA-seq, eQTL, single-cell RNA-seq, small RNA, ChIP-seq, ATAC-seq, DNA methylation, m6A
-and microbiome amplicons, each with planted features.
+**Omics assays:** bulk RNA-seq, eQTL, single-cell RNA-seq, small RNA, ChIP-seq, ATAC-seq, DNA methylation, m6A,
+microbiome amplicons and pooled CRISPR screens, each with planted features.
 
 ## Install
 

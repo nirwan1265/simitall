@@ -91,6 +91,16 @@
                             goal = gfe("methylation"))))
     }
   }
+  if (!is.null(a$assay_crispr_screen)) {
+    x <- a$assay_crispr_screen
+    dt <- utils::read.delim(file.path(outdir, x$condition_truth), stringsAsFactors = FALSE)
+    add(list(id = "crispr_screen", data_type = "guide_counts", assay = "crispr_screen",
+             files = list(counts = x$guide_counts, guides = x$guide_library, samples = x$samples),
+             feature_id = "guide_id", gene_id = "gene_id", control_gene = "non_targeting", time = "timepoint", unit = "unit",
+             truth = list(kind = "features", level = "gene", term = x$condition_term %||% cond_term, large = 1,
+                          file = wtruth(data.frame(feature_id = dt$gene_id, condition = dt$condition, effect = dt$effect_log2), "crispr_screen"),
+                          fitness = x$gene_truth, goal = gfe("crispr_screen"))))
+  }
   if (!is.null(a$assay_m6a)) {
     f <- a$assay_m6a$files
     pt <- rd(f$peak_truth)

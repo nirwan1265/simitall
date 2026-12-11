@@ -60,6 +60,7 @@ of them, at a chosen heritability. Truth: `genetic_truth/qtn_truth.tsv`, `geneti
 | `assay_microbiome` | `simulate_counts_from_template` | 16S/ITS taxa counts from a real template (plant root, gut, ...) | DE taxa |
 | `assay_methylation` | `simulate_methylation` | bisulfite (methylated / covering reads per cytosine) or array beta values | DMRs |
 | `assay_m6a` | `simulate_merip` | m6A MeRIP-seq IP and input counts per window | m6A peaks and their changes |
+| `assay_crispr_screen` | `simulate_crispr_screen` | pooled CRISPR screen: guide counts per arm and time point (skewed library, delivery bottleneck, per-guide efficiency, non-targeting controls) | fitness genes and treatment-specific genes; `not_modelled` lists the sequence-level biology (on-target prediction, indels, off-targets) |
 
 An interaction, time-course or trend goal is planted on a share of the features of count assays and ChIP-seq; a
 treatment goal uses each assay's own differential truth. Each assay records its simulated depth next to the real
@@ -67,8 +68,8 @@ median for the organism (`inst/suite/real_depth.tsv`) and the scale factor.
 
 ### Planned (not simulated yet)
 
-Compositional outcomes, MeDIP, amplicon genotyping (edited alleles), immune repertoires, pooled CRISPR screens and
-reporter assays (STARR-seq, MPRA). A design that asks for these still gets its outcome simulated, and Simitall says
+Compositional outcomes, MeDIP, amplicon genotyping (edited alleles), immune repertoires and reporter assays
+(STARR-seq, MPRA). A design that asks for these still gets its outcome simulated, and Simitall says
 which part it skipped. Gene editing, overexpression and complementation are treatments, not data.
 
 ### Planning tools on a design
@@ -91,6 +92,7 @@ which part it skipped. Gene editing, overexpression and complementation are trea
 | Expression | `simulate_rnaseq_experiment`, `simulate_rnaseq_from_gwas`, `simulate_rnaseq_reads` | bulk RNA-seq counts, eQTL RNA-seq from genotypes, RNA-seq FASTQ reads |
 | Single cell | `simulate_scrnaseq_experiment`, `simulate_scrnaseq_from_gwas`, `simulate_celltype_eqtls`, `aggregate_scrnaseq_pseudobulk` | scRNA-seq with cell types, pseudotime, dropout, ambient RNA, doublets; donor-aware data with cell-type eQTLs; pseudobulk |
 | Chromatin and epigenome | `simulate_chipseq`, `simulate_atacseq`, `simulate_methylation`, `simulate_merip` | ChIP-seq and ATAC-seq reads and peaks, DNA methylation, m6A |
+| Functional screens | `simulate_crispr_screen` | pooled CRISPR knockout / CRISPRi / CRISPRa screens as guide counts; efficiency is a draw, not a sequence prediction |
 | Templates | `simulate_counts_from_template`, `simitall_templates` | counts for any design from real reference data (miRNA, microbiome, methylation, RNA) |
 | Sequencing reads | `sim_illumina_art`, `sim_pacbio`, `sim_nanopore`, `run_grid_both` | Illumina (ART), PacBio CLR and HiFi (PBSIM), Nanopore (Badread) reads; hybrid read grids. Need the external tools, see the install profiles in [README_DETAILED.md](README_DETAILED.md) |
 

@@ -227,6 +227,27 @@
                                          genome_bp = .suite_args("suite_peak_genome", ctx$spec, ctx$params)$args$chromosome_length)))
 }
 
+# Pooled CRISPR screen: each unit is one screen arm (one delivery of the library), sampled at every time point.
+.suite_assay_crispr_screen <- function(ctx) {
+  d <- .suite_unit_design(ctx$meta, ctx$frame, ctx$p, ctx$cond_term, ctx$uncovered)
+  cdir <- file.path(ctx$outdir, "crispr_screen"); dir.create(cdir, showWarnings = FALSE)
+  a <- .suite_args("simulate_crispr_screen", ctx$spec, ctx$params)
+  res <- .suite_call(simulate_crispr_screen, list(conditions = attr(d, "levels"), design = d[, c("sample", "condition", "batch")],
+                                                  out_prefix = file.path(cdir, "crispr"), seed = ctx$seed), a$args)
+  tr <- jsonlite::read_json(res$truth)
+  rel <- function(f) sub(paste0("^", ctx$outdir, "/"), "", f)
+  sm <- utils::read.delim(res$samples, stringsAsFactors = FALSE)
+  list(paths = unlist(res), args = a,
+       truth = list(condition_term = ctx$cond_term, reference = attr(d, "levels")[1],
+                    n_guides = tr$n_genes * tr$guides_per_gene + tr$n_controls, n_genes = tr$n_genes, guides_per_gene = tr$guides_per_gene,
+                    n_controls = tr$n_controls, timepoints = unlist(tr$timepoints), n_hits = tr$n_hits,
+                    guide_counts = rel(res$guide_counts), guide_library = rel(res$guide_library), samples = rel(res$samples),
+                    gene_truth = rel(res$gene_truth), condition_truth = rel(res$condition_truth), truth_json = rel(res$truth),
+                    guide_efficiency = tr$guide_efficiency, not_modelled = tr$not_modelled,
+                    depth = c(.suite_depth("assay_crispr_screen", ctx$spec, mean(sm$reads), "reads per sample"),
+                              list(reads_per_guide = round(mean(sm$reads) / (tr$n_genes * tr$guides_per_gene + tr$n_controls))))))
+}
+
 .suite_assay_runner <- function(simulator) {
   switch(simulator,
          simulate_rnaseq_experiment = .suite_assay_rnaseq,
@@ -236,6 +257,7 @@
          simulate_atacseq = .suite_assay_atac_seq,
          methylation_simulator = .suite_assay_methylation,
          simulate_merip = .suite_assay_m6a,
+         simulate_crispr_screen = .suite_assay_crispr_screen,
          small_rnaseq_template = function(ctx) .suite_assay_template(ctx, "small_rnaseq", c("small_rnaseq", "mirna_seq", "srna_seq")),
          microbiome_template = function(ctx) .suite_assay_template(ctx, "microbiome", c("amplicon", "16s", "its", "amplicon_16s", "metagenomics", "microbiome")),
          stop("No runner for simulator ", simulator, call. = FALSE))
@@ -380,7 +402,7 @@
 .suite_depth <- function(route, spec, simulated, what, genome_bp = NULL) {
   tech <- c(assay_chip_seq = "ChIP-seq", assay_atac_seq = "ATAC-seq", assay_rnaseq = "Bulk RNA-seq", assay_eqtl = "Bulk RNA-seq",
             assay_single_cell = "scRNA/snRNA-seq", assay_small_rnaseq = "small RNA-seq", assay_methylation = "Bisulfite / methylome",
-            assay_m6a = "m6A / MeRIP-seq", assay_microbiome = "Amplicon")[[route]]
+            assay_m6a = "m6A / MeRIP-seq", assay_microbiome = "Amplicon", assay_crispr_screen = "CRISPR screen")[[route]]
   tab <- .suite_tsv("real_depth")
   org <- trimws(paste(unlist(spec$organism), collapse = " "))
   r <- tab[tab$technique == tech & tolower(tab$organism) == tolower(org), , drop = FALSE]

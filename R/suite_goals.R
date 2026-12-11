@@ -373,6 +373,12 @@
                       condition = dt$condition, effect = dt$delta, stringsAsFactors = FALSE)
     return(list(kind = "regions", table = tab, effect_scale = sc, source = at$dmr_truth, planted_by = "simulate_methylation n_dmrs / dmr_delta"))
   }
+  if (route == "assay_crispr_screen") {
+    dt <- rd(at$condition_truth); if (is.null(dt) || !nrow(dt)) return(NULL)
+    return(list(kind = "features", table = feat(dt$gene_id, dt$condition, dt$effect_log2),
+                effect_scale = "log2 fold change in guide abundance per gene at the last time point, condition level vs the reference (before guide efficiency)",
+                source = at$condition_truth, planted_by = "simulate_crispr_screen condition_hit_fraction / condition_lfc_mean"))
+  }
   if (route == "assay_m6a") {
     pt <- rd(at$files$peak_truth); if (is.null(pt)) return(NULL)
     cc <- grep("^log2_ratio_change_", names(pt), value = TRUE)
