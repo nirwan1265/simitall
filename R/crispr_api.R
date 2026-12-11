@@ -92,11 +92,12 @@ simulate_crispr_screen <- function(
   # gene truth: a common fitness effect, and condition-specific changes for every non-reference condition
   common <- stats::setNames(rep(0, n_genes), genes)
   hits <- sample(genes, round(hit_fraction * n_genes))
-  common[hits] <- stats::rnorm(length(hits), hit_lfc_mean, hit_lfc_sd)
+  if (length(hits)) common[hits] <- stats::rnorm(length(hits), hit_lfc_mean, hit_lfc_sd)
   cond_lfc <- matrix(0, n_genes, length(conditions), dimnames = list(genes, conditions))
   cond_rows <- list()
   for (cond in conditions[-1]) {
     g <- sample(genes, round(condition_hit_fraction * n_genes))
+    if (!length(g)) next                                   # condition_hit_fraction = 0: a null screen for this condition
     cond_lfc[g, cond] <- sample(c(-1, 1), length(g), TRUE) * abs(stats::rnorm(length(g), condition_lfc_mean, condition_lfc_sd))
     cond_rows[[cond]] <- data.frame(gene_id = g, condition = cond, effect_log2 = cond_lfc[g, cond], stringsAsFactors = FALSE)
   }
@@ -137,7 +138,8 @@ simulate_crispr_screen <- function(
   truth <- list(
     model = "count[guide, sample] ~ NB(mu, 1/dispersion); mu = depth x share; share ~ cells_at_delivery x 2^(gene_lfc[condition] x efficiency x t / t_max + batch)",
     n_genes = n_genes, guides_per_gene = guides_per_gene, n_controls = n_controls, conditions = conditions, reference = conditions[1],
-    timepoints = timepoints, n_hits = length(hits), n_condition_hits = vapply(cond_rows, nrow, integer(1)),
+    timepoints = timepoints, n_hits = length(hits),
+    n_condition_hits = stats::setNames(as.list(vapply(conditions[-1], function(k) if (is.null(cond_rows[[k]])) 0L else nrow(cond_rows[[k]]), integer(1))), conditions[-1]),
     guide_efficiency = list(distribution = sprintf("beta(%s, %s)", efficiency_shape1, efficiency_shape2),
                             mean = efficiency_shape1 / (efficiency_shape1 + efficiency_shape2),
                             source = "a random draw per guide, not a prediction from the guide sequence (no target sequence in the design)"),

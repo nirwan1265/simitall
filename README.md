@@ -37,7 +37,10 @@ Only the three files Biodes `write_design_package()` writes:
 | `field_layout.csv` | the randomized units: block, plot, subplot, treatment levels, positions |
 | `sample_metadata_template.tsv` | one row per measured unit; Simitall fills its outcome columns |
 
-Nothing is assumed silently. Where the spec leaves a value open (effect size, residual SD, heritability,
+Nothing is assumed silently. `simitall_questions(dir)` lists the settings a design still runs on defaults, each with
+its question, unit, range, source and whether it moves a power answer; Biodes asks them and writes the answers to
+`study_spec.json` at `simulation.parameters.<simulator>.<argument>`. The ones left open are listed in
+`sim_truth.json` (`open_questions`). Where the spec leaves a value open (effect size, residual SD, heritability,
 number of genes), Simitall uses the default in [`inst/suite/simulator_parameters.tsv`](inst/suite/simulator_parameters.tsv)
 and records it under `assumptions` in `sim_truth.json`. Every row of that table gives the value, its unit, a typical
 range, what it changes, its source (ENCODE guidelines, Landt et al. 2012, the csaw and DiffBind papers, Ziller et al.

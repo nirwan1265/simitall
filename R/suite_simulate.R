@@ -608,6 +608,16 @@ simitall_from_biodes <- function(biodes_dir, outdir = biodes_dir, seed = NULL, e
     tc_pattern = tc_pattern, trend = trend, tr_var = tr_var, goal_label = goal_label, fam = fam, genetics = genetics,
     has_outcome = has_outcome, assay_routes = assay_routes$route, features = goal_features))
   truth$assumptions <- assumptions
+  # questions still at their default: Biodes asks them (simulation.parameters); the power-relevant ones qualify a power claim
+  oq <- tryCatch(simitall_questions(biodes_dir, params), error = function(e) NULL)
+  if (!is.null(oq) && nrow(oq)) {
+    truth$open_questions <- lapply(seq_len(nrow(oq)), function(i) as.list(oq[i, c("simulator", "argument", "ask", "default", "moves_power", "answer_field")]))
+    np <- sum(oq$moves_power)
+    if (np && !is.null(truth$power_basis)) {
+      truth$power_basis$unanswered_power_questions <- np
+      truth$power_basis$statement <- paste0(truth$power_basis$statement, sprintf("; %d setting(s) that move power are still defaults (open_questions, moves_power)", np))
+    }
+  }
   paths <- c(paths, truth = .suite_write_json(truth, file.path(outdir, "sim_truth.json")))
   paths <- c(paths, manifest = .suite_write_manifest(outdir, truth, has_outcome, fam$type, cond_term))
   message(sprintf("simitall: simulated %d units%s (%s outcome)%s%s for design '%s' (%s).", n,

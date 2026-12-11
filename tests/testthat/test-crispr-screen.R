@@ -34,3 +34,30 @@ test_that("a Biodes design with assays crispr_screen gets guide counts, gene tru
   expect_equal(m$truth$level, "gene")
   expect_false(is.null(t$goal_truth$features$crispr_screen))           # a treatment goal is the salt-specific genes
 })
+
+test_that("a null screen runs (condition_hit_fraction = 0)", {
+  p <- suppressMessages(simulate_crispr_screen(n_genes = 50, condition_hit_fraction = 0, out_prefix = file.path(tempdir(), "cr0"), seed = 2))
+  expect_equal(nrow(utils::read.delim(p$condition_truth)), 0)
+  expect_equal(jsonlite::read_json(p$truth)$n_condition_hits$treated, 0)
+})
+
+test_that("Biodes answers in simulation.parameters are used and drop out of the open questions", {
+  spec <- list(handoff_version = "0.6.0", organism = "Oryza sativa", system = "growth chamber",
+               factors = list(list(name = "salt", n_levels = 2)), assays = list("crispr_screen"),
+               design = list(reps = 3, chosen = "crd", randomization_seed = 3),
+               simulation = list(parameters = list(simulate_crispr_screen = list(guides_per_gene = 6, timepoints = list(0, 7, 21)))))
+  d <- biodes_folder(spec, "crispr_answered")
+  q <- simitall_questions(d)
+  expect_false("guides_per_gene" %in% q$argument)
+  expect_true("library_size_mean" %in% q$argument)
+  expect_true(all(c("moves_power", "answer_field") %in% names(q)))
+  suppressMessages(simitall_from_biodes(d, seed = 2, params = list(simulate_crispr_screen = list(n_genes = 60L))))
+  t <- jsonlite::read_json(file.path(d, "sim_truth.json"))
+  x <- t$assays$assay_crispr_screen
+  expect_equal(x$guides_per_gene, 6)
+  expect_equal(unlist(x$timepoints), c(0, 7, 21))
+  expect_match(x$parameter_source$guides_per_gene, "simulation.parameters.simulate_crispr_screen.guides_per_gene (answered)", fixed = TRUE)
+  oq <- vapply(t$open_questions, function(z) z$argument, "")
+  expect_false("guides_per_gene" %in% oq)
+  expect_gt(t$power_basis$unanswered_power_questions, 0)
+})

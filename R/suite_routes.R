@@ -109,6 +109,13 @@
       if (!is.null(v)) { args[a] <- list(v); src[a] <- "default" }
     }
   }
+  # answers the researcher gave to Simitall's questions, written by Biodes into study_spec.json
+  # (simulation.parameters.<simulator>.<argument>); they beat values inferred from other spec fields
+  ans <- spec$simulation$parameters[[simulator]] %||% list()
+  for (a in intersect(names(ans), tab$argument)) {
+    v <- unlist(ans[[a]])
+    if (length(v)) { args[a] <- list(v); src[a] <- sprintf("from study_spec field simulation.parameters.%s.%s (answered)", simulator, a) }
+  }
   user <- params[[simulator]] %||% list()
   for (a in names(user)) { args[a] <- list(user[[a]]); src[a] <- "from params" }
   list(args = args, source = src)
@@ -178,14 +185,44 @@ simitall_routes <- function(biodes_dir, params = NULL) {
   tab <- .suite_tsv("simulator_parameters")
   q <- tab[tab$simulator %in% names(args) & nzchar(tab$ask), , drop = FALSE]
   src_of <- function(i) { v <- unname(args[[q$simulator[i]]]$source[q$argument[i]]); if (is.na(v)) "" else v }
-  q <- q[!vapply(seq_len(nrow(q)), function(i) src_of(i) == "from params" || startsWith(src_of(i), "from the text"), logical(1)), , drop = FALSE]
+  q <- q[!vapply(seq_len(nrow(q)), function(i) src_of(i) == "from params" || startsWith(src_of(i), "from the text") ||
+                                               grepl("(answered)", src_of(i), fixed = TRUE), logical(1)), , drop = FALSE]
   # only arguments this design uses (e.g. prevalence only for a binary outcome); no-default ones always apply
   q <- q[!nzchar(q$value) | vapply(seq_len(nrow(q)), function(i) q$argument[i] %in% names(args[[q$simulator[i]]]$args), logical(1)), , drop = FALSE]
   if (nrow(q)) {
-    cat("Questions (answer with params = list(<simulator> = list(<argument> = ...)); otherwise the default is used):\n")
-    for (i in seq_len(nrow(q))) cat(sprintf("  - %s [%s$%s, default %s]\n", q$ask[i], q$simulator[i], q$argument[i], if (nzchar(q$value[i])) q$value[i] else "from the data"))
+    cat("Questions (answer in study_spec.json simulation.parameters.<simulator>.<argument>, or params = list(<simulator> = list(<argument> = ...)); otherwise the default is used; * = moves a power answer):\n")
+    for (i in seq_len(nrow(q))) cat(sprintf("  %s %s [%s$%s, default %s]\n", if (identical(q$power[i], "yes")) "*" else "-", q$ask[i], q$simulator[i], q$argument[i],
+                                            if (nzchar(q$value[i])) q$value[i] else "from the data"))
   }
-  invisible(list(routes = routes, args = args, questions = q[, c("simulator", "argument", "ask", "value")]))
+  qs <- data.frame(simulator = q$simulator, argument = q$argument, ask = q$ask,
+                   default = vapply(seq_len(nrow(q)), function(i) { v <- args[[q$simulator[i]]]$args[[q$argument[i]]]; if (is.null(v)) "" else paste(format(v), collapse = ",") }, character(1)),
+                   current_source = vapply(seq_len(nrow(q)), src_of, character(1)),
+                   unit = q$unit, range = q$range, source = q$source, moves_power = q$power == "yes",
+                   answer_field = sprintf("simulation.parameters.%s.%s", q$simulator, q$argument), stringsAsFactors = FALSE)
+  invisible(list(routes = routes, args = args, questions = qs))
+}
+
+#' The questions Simitall needs answered for a design
+#'
+#' Every simulator setting this design uses that has a question (`ask` in
+#' `inst/suite/simulator_parameters.tsv`) and is still a default: not answered,
+#' not read from the question text, not passed in `params`. `moves_power` marks
+#' the ones that change a power answer. Biodes asks them and writes each answer to
+#' `study_spec.json` at `answer_field` (`simulation.parameters.<simulator>.<argument>`),
+#' where [simitall_from_biodes()] reads it (source: "... (answered)").
+#'
+#' @param biodes_dir A Biodes design folder.
+#' @param params As in [simitall_from_biodes()].
+#' @param power_only Only the questions that move a power answer.
+#' @return A data.frame: simulator, argument, ask, default, current_source, unit,
+#'   range, source (guideline or paper), moves_power, answer_field.
+#' @export
+simitall_questions <- function(biodes_dir, params = NULL, power_only = FALSE) {
+  utils::capture.output(r <- simitall_routes(biodes_dir, params))
+  q <- r$questions
+  if (power_only) q <- q[q$moves_power, , drop = FALSE]
+  rownames(q) <- NULL
+  q
 }
 
 #' Every parameter a simulator takes
